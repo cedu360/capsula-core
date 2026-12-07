@@ -101,9 +101,10 @@ fun App(e: Estado, animado: Boolean = true) {
                     }
                 }
             }) {
-                Pontos(toque, forte = e.tela == Tela.BOAS_VINDAS || e.tela == Tela.ABRINDO, animado = animado, modifier = Modifier.matchParentSize())
+                Pontos(toque, forte = e.tela == Tela.BOAS_VINDAS || e.tela == Tela.ABRINDO || e.tela == Tela.BLOQUEADA, animado = animado, modifier = Modifier.matchParentSize())
                 when (e.tela) {
                     Tela.ABRINDO -> Abrindo()
+                    Tela.BLOQUEADA -> Bloqueada(e)
                     Tela.BOAS_VINDAS -> BoasVindas(e)
                     Tela.CRIAR -> Criar(e)
                     Tela.IMPORTAR -> Importar(e)
@@ -356,6 +357,26 @@ internal fun Aviso(texto: String?, bom: Boolean = false) {
 @Composable
 internal fun Nota(texto: String) = Text(texto, color = Fraco, fontSize = 13.sp, lineHeight = 18.sp)
 
+/** Sessão fechada: a carteira está guardada cifrada e só abre com a biometria ou a senha do aparelho. */
+@Composable
+internal fun Bloqueada(e: Estado) {
+    LaunchedEffect(Unit) { e.pedirDesbloqueio?.invoke() }
+    Column(
+        Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        LogoCapsula(altura = 88.dp, comBrilho = true)
+        Spacer(Modifier.height(22.dp))
+        Text("Carteira bloqueada", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Texto)
+        Spacer(Modifier.height(6.dp))
+        Nota("Sua carteira está guardada cifrada neste aparelho. Abra com a digital, o rosto ou a senha do aparelho.")
+        Spacer(Modifier.height(18.dp))
+        Aviso(e.aviso)
+        Botao("Desbloquear", tag = "desbloquear") { e.pedirDesbloqueio?.invoke() }
+    }
+}
+
 @Composable
 private fun Abrindo() {
     Column(
@@ -397,7 +418,7 @@ private fun BoasVindas(e: Estado) {
         CartaoSuperficie(padding = 14.dp) {
             Nota("Capsula é um modelo de criptografia pós-quântica. Foi desenhado para resistir aos ataques de Shor e de Grover, que ameaçam o RSA e a curva elíptica. A CEDUCOIN é a moeda que roda sobre ele.")
             HorizontalDivider(color = Borda.copy(alpha = 0.45f))
-            Nota("Neste app, cada envio é assinado só com a função de hash SHAKE-256, sem curva elíptica, e as mensagens são fechadas com a chave do Mapa dos 9 Reinos. A tríade de árvores é a etapa seguinte do desenho, ainda em estudo.")
+            Nota("Neste app, a sua carteira é uma tríade: das 24 palavras saem três pontas, de cada lado nasce uma árvore de assinatura e as três se encontram no centro, que é o seu endereço. Cada envio é assinado só com a função de hash SHAKE-256, sem curva elíptica, e as mensagens são fechadas com a chave do Mapa dos 9 Reinos.")
             HorizontalDivider(color = Borda.copy(alpha = 0.45f))
             Nota("Sua chave nasce de 24 palavras e fica só neste aparelho. Versão beta, na rede de teste da CEDUCOIN.")
         }
@@ -661,6 +682,17 @@ private fun Inicio(e: Estado) {
             if (e.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(4.dp)), color = Nucleo, trackColor = Borda)
         }
 
+        // Moedas que ficaram no endereço de antes da tríade
+        if (e.antigoLivre > 0 || e.antigoPreso > 0) CartaoSuperficie {
+            Etiqueta("ENDEREÇO ANTIGO", cor = Nucleo)
+            Nota("Esta versão passou a sua carteira para a tríade e o endereço mudou. As mesmas 24 palavras continuam abrindo o endereço antigo.")
+            if (e.antigoLivre > 0) {
+                Text("${Valor.mostrar(e.antigoLivre)} CEDU para trazer", color = Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("antigo"))
+                Botao("Trazer para o endereço novo", ligado = !e.ocupado, tag = "trazer") { e.trazerSaldoAntigo() }
+                Nota("A rede cobra 0,02 CEDU de taxa por esse envio.")
+            } else Nota("${Valor.mostrar(e.antigoPreso)} CEDU ainda estão bloqueados lá. Quando a rede liberar, o botão de trazer aparece aqui.")
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) { Botao("Enviar") { e.aviso = null; e.tela = Tela.ENVIAR } }
             Box(Modifier.weight(1f)) { Botao("Receber", fraco = true) { e.aviso = null; e.tela = Tela.RECEBER } }
@@ -671,7 +703,7 @@ private fun Inicio(e: Estado) {
             Box(Modifier.weight(1f)) { Botao("Blockchain", fraco = true) { e.aviso = null; e.abrirExplorador() } }
         }
 
-        Aviso(e.aviso, bom = e.aviso == "Enviado.")
+        Aviso(e.aviso, bom = e.aviso == "Enviado." || e.aviso == Estado.TRAZIDO)
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Histórico", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Texto)
@@ -893,7 +925,7 @@ private fun Ajustes(e: Estado) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             )
             Botao("Salvar endereço do nó", ligado = no.trim() != e.no) { e.salvarNo(no) }
-            Nota("Assinatura sem contador: esta carteira não tem limite de envios e pode ser aberta em mais de um aparelho.")
+            Nota("Carteira em tríade: das 24 palavras saem três pontas, de cada lado nasce uma árvore de assinatura e as três se encontram no centro, que dá o seu endereço. Sem limite de envios, e pode ser aberta em mais de um aparelho.")
         }
         CartaoSuperficie {
             Etiqueta("CHAVE E BACKUP", cor = Nucleo)
@@ -905,6 +937,8 @@ private fun Ajustes(e: Estado) {
                     Botao("Imprimir o QR destas palavras", fraco = true, tag = "imprimir") { imprimirQr(ctx, frase) }
                 } else Aviso("Não consegui ler a carteira guardada.")
             }
+            Botao("Bloquear agora", fraco = true, tag = "bloquear") { e.bloquear() }
+            Nota("As 24 palavras entram uma vez só. Depois a carteira fica cifrada neste aparelho e abre com a digital, o rosto ou a senha do aparelho. Ao bloquear, a chave sai da memória.")
             Botao("Sair desta carteira", fraco = true) { sair = true }
         }
         Nota("Estudo: desenho sem revisão de especialista. Rede de teste, moedas sem valor.")

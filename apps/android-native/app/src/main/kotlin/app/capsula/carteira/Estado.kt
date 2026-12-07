@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.SecureRandom
 
-enum class Tela { ABRINDO, BOAS_VINDAS, CRIAR, IMPORTAR, INICIO, ENVIAR, RECEBER, AJUSTES, EXPLORADOR, BLOCO, MENSAGENS }
+enum class Tela { ABRINDO, BLOQUEADA, BOAS_VINDAS, CRIAR, IMPORTAR, INICIO, ENVIAR, RECEBER, AJUSTES, EXPLORADOR, BLOCO, MENSAGENS }
 
 /** Mensagem já aberta, guardada neste aparelho. `minha` = fui eu que mandei. */
 data class Conversa(val minha: Boolean, val outro: String, val texto: String, val quando: String, val verificado: Boolean)
@@ -31,6 +31,9 @@ class Estado(ctx: Context, lerCofre: Boolean = true) {
     var preso by mutableStateOf(0.0)
     var diasPreso by mutableStateOf(0)
     var historico by mutableStateOf<List<Movimento>>(emptyList())
+    /** Moedas que ficaram no endereço antigo (carteira de uma árvore só) e já dá para trazer; e as que ainda estão presas lá. */
+    var antigoLivre by mutableStateOf(0.0)
+    var antigoPreso by mutableStateOf(0.0)
     var aviso by mutableStateOf<String?>(null)          // erro ou recado da última operação
     var ocupado by mutableStateOf(false)
     var no by mutableStateOf(cofre.no)
@@ -48,10 +51,45 @@ class Estado(ctx: Context, lerCofre: Boolean = true) {
 
     init {
         // o robô de telas passa lerCofre = false e escolhe a tela ele mesmo
-        if (!lerCofre) tela = Tela.BOAS_VINDAS else escopo.launch {
+        // a frase guardada só é lida depois da biometria ou da senha do aparelho (ver MainActivity)
+        tela = if (lerCofre && cofre.temCarteira()) Tela.BLOQUEADA else Tela.BOAS_VINDAS
+    }
+
+    /** Posto pela tela principal: mostra o pedido de biometria ou senha do aparelho. */
+    var pedirDesbloqueio: (() -> Unit)? = null
+    /** Quando o app saiu da frente (0 = está na frente). */
+    private var saiuEm = 0L
+
+    /** Chamado só depois de o aparelho confirmar a pessoa: lê a frase do cofre e abre a sessão. */
+    fun desbloquear() {
+        if (tela != Tela.BLOQUEADA) return
+        tela = Tela.ABRINDO
+        escopo.launch {
             val frase = withContext(Dispatchers.IO) { runCatching { cofre.lerFrase() }.getOrNull() }
-            if (frase == null) tela = Tela.BOAS_VINDAS else abrir(frase, nova = false, importada = false)
+            if (frase == null) { aviso = "Não consegui ler a carteira guardada."; tela = Tela.BLOQUEADA }
+            else abrir(frase, nova = false, importada = false)
         }
+    }
+
+    /** Fecha a sessão: a chave e os dados saem da memória. A frase continua cifrada no cofre. */
+    fun bloquear() {
+        if (carteira == null || !cofre.temCarteira()) return
+        limparSessao()
+        tela = Tela.BLOQUEADA
+    }
+
+    fun saiuDaFrente() { saiuEm = System.currentTimeMillis() }
+
+    /** Voltou para a frente: depois de um minuto fora, a sessão fecha sozinha. */
+    fun voltouParaFrente() {
+        val fora = if (saiuEm == 0L) 0L else System.currentTimeMillis() - saiuEm
+        saiuEm = 0L
+        if (fora > MINUTO_FORA) bloquear()
+    }
+
+    private fun limparSessao() {
+        carteira = null; saldo = null; preso = 0.0; diasPreso = 0; historico = emptyList(); aviso = null; antigoLivre = 0.0; antigoPreso = 0.0
+        conversas = emptyList(); epocaPublicada = -1; blocos = emptyList(); resumo = null; blocoAberto = null
     }
 
     /** Frase nova. Com foto, os pixels entram na mistura junto com o sorteio do aparelho (nunca no lugar dele). */
@@ -86,9 +124,38 @@ class Estado(ctx: Context, lerCofre: Boolean = true) {
             try {
                 val n = No(cofre.no)
                 val (s, h) = withContext(Dispatchers.IO) { n.saldo(c.endereco) to n.historico(c.endereco) }
-                saldo = s.livre; preso = s.preso; diasPreso = s.dias; historico = h; if (aviso != "Enviado.") aviso = null
+                saldo = s.livre; preso = s.preso; diasPreso = s.dias; historico = h; if (aviso != "Enviado." && aviso != TRAZIDO) aviso = null
+                // endereço antigo das mesmas palavras: o nó cobra 0,02 de gas além do valor enviado
+                val a = withContext(Dispatchers.IO) { runCatching { c.antiga?.let { n.saldo(it.endereco) } }.getOrNull() }
+                antigoLivre = if (a == null) 0.0 else minOf(a.livre, a.livre + a.preso - GAS).coerceAtLeast(0.0)
+                antigoPreso = a?.preso ?: 0.0
             } catch (e: Exception) {
                 aviso = e.message
+            }
+            ocupado = false
+        }
+    }
+
+    /** Manda para o endereço novo (tríade) tudo o que dá para enviar do endereço antigo. Assina a carteira antiga. */
+    fun trazerSaldoAntigo() {
+        val c = carteira ?: return
+        val antiga = c.antiga ?: return
+        val micro = java.math.BigDecimal.valueOf(antigoLivre).setScale(8, java.math.RoundingMode.DOWN).movePointRight(8).toLong()
+        if (micro <= 0) return
+        escopo.launch {
+            ocupado = true
+            try {
+                withContext(Dispatchers.Default) {
+                    val nonce = capsula.core.hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
+                    No(cofre.no).enviar(Pedido.transferencia(antiga, c.endereco, micro, System.currentTimeMillis() / 1000, nonce))
+                }
+                antigoLivre = 0.0
+                aviso = TRAZIDO
+                atualizar()
+                kotlinx.coroutines.delay(6000)
+                atualizar()
+            } catch (e: Exception) {
+                aviso = e.message ?: "Não consegui trazer o saldo."
             }
             ocupado = false
         }
@@ -220,8 +287,13 @@ class Estado(ctx: Context, lerCofre: Boolean = true) {
 
     fun sair() {
         cofre.apagarCarteira()
-        carteira = null; saldo = null; preso = 0.0; historico = emptyList(); aviso = null
-        conversas = emptyList(); epocaPublicada = -1; blocos = emptyList(); resumo = null; blocoAberto = null
+        limparSessao()
         tela = Tela.BOAS_VINDAS
+    }
+
+    companion object {
+        const val MINUTO_FORA = 60_000L
+        const val GAS = 0.02
+        const val TRAZIDO = "Saldo a caminho do endereço novo."
     }
 }

@@ -38,6 +38,13 @@ enum Cofre {
 
     static func apagar(_ conta: String) { SecItemDelete(base(conta) as CFDictionary) }
 
+    /// Há uma carteira guardada? Pergunta só se o item existe, sem ler a frase.
+    static var temCarteira: Bool {
+        var q = base("frase")
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
+    }
+
     static var frase: String? { ler("frase").map { String(decoding: $0, as: UTF8.self) } }
     static func guardarFrase(_ f: String) throws { try gravar("frase", Data(f.utf8)) }
 

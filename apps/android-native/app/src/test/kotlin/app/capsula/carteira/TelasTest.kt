@@ -18,7 +18,7 @@ import androidx.compose.ui.test.assertTextEquals
 import capsula.core.Carteira
 import capsula.core.Frase
 import com.github.takahirom.roborazzi.captureRoboImage
-import org.junit.Assert.assertEquals
+import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +63,38 @@ class TelasTest {
         regra.onNodeWithText("Criar carteira nova").assertIsDisplayed()
         regra.onNodeWithText("Já tenho minhas 24 palavras").assertIsDisplayed()
         foto("1-boas-vindas")
+    }
+
+    /** Saldo que ficou no endereço de antes da tríade: o cartão aparece com o botão de trazer. */
+    @Test fun saldoNoEnderecoAntigo() {
+        val e = abrir(Tela.INICIO)
+        e.antigoLivre = 4.98
+        regra.waitForIdle()
+        regra.onNodeWithTag("antigo").assertTextEquals("4,98 CEDU para trazer")
+        regra.onNodeWithTag("trazer").assertIsEnabled()
+        foto("2b-endereco-antigo")
+    }
+
+    /** Sessão fechada: a tela pede o desbloqueio, e bloquear tira a carteira da memória. */
+    @Test fun bloqueada() {
+        val e = abrir(Tela.BLOQUEADA, comCarteira = false)
+        var pedidos = 0
+        e.pedirDesbloqueio = { pedidos++ }
+        regra.onNodeWithText("Carteira bloqueada").assertIsDisplayed()
+        regra.onNodeWithTag("desbloquear").performClick()
+        assertEquals(1, pedidos)
+        foto("0-bloqueada")
+    }
+
+    @Test fun bloquearLimpaASessao() {
+        val e = abrir(Tela.AJUSTES)
+        // o Keystore não existe neste robô: basta haver uma carteira guardada para o bloqueio valer
+        regra.activity.getSharedPreferences("capsula_cofre", 0).edit().putString("frase", "x").commit()
+        regra.onNodeWithTag("bloquear").performScrollTo().performClick()
+        regra.waitForIdle()
+        assertEquals(Tela.BLOQUEADA, e.tela)
+        assertNull(e.carteira); assertNull(e.saldo); assertTrue(e.historico.isEmpty())
+        e.cofre.apagarCarteira()
     }
 
     /** Fundo de pontos: com o relógio andando e o dedo na tela, os pontos perto do dedo acendem e os botões seguem funcionando. */

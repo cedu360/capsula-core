@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.2.0"
+    MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""          # o Codemagic preenche pela assinatura
     CAPSULA_NO: "https:/$()/no-capsula-production.up.railway.app"   # nó da rede de teste ($() evita o // virar comentário)
@@ -39,6 +39,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Uma foto tirada na hora é misturada ao sorteio da carteira nova. Ela não é guardada nem enviada.
+        NSFaceIDUsageDescription: O Face ID abre a carteira guardada neste iPhone, sem digitar as 24 palavras de novo.
         CapsulaNo: $(CAPSULA_NO)       # endereço do nó que já vem preenchido
   CapsulaUITests:
     type: bundle.ui-testing

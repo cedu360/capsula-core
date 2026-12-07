@@ -50,7 +50,7 @@ object Chat {
         Cipher.getInstance("AES/GCM/NoPadding").apply { init(modo, SecretKeySpec(chave, "AES"), GCMParameterSpec(128, nonce)) }.doFinal(dados)
 
     private fun confere(chaveHex: String, dados: ByteArray, assinaturaHex: String): Boolean = try {
-        conferir(deHex(chaveHex), dados, deHex(assinaturaHex))
+        conferirDono(deHex(chaveHex), dados, deHex(assinaturaHex))
     } catch (e: Exception) { false }
 
     /**

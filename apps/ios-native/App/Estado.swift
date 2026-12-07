@@ -1,5 +1,6 @@
 import CapsulaCore
 import Foundation
+import LocalAuthentication
 import Security
 
 /// Fora do @MainActor, para as contas em segundo plano poderem usar.
@@ -12,7 +13,7 @@ enum Apoio {
     }
 }
 
-enum Tela { case abrindo, boasVindas, criar, importar, inicio, enviar, receber, ajustes, explorador, bloco, mensagens }
+enum Tela { case abrindo, bloqueada, boasVindas, criar, importar, inicio, enviar, receber, ajustes, explorador, bloco, mensagens }
 
 /// Mensagem já aberta, guardada neste aparelho. `minha` = fui eu que mandei.
 struct Conversa: Codable, Identifiable {
@@ -32,6 +33,9 @@ final class Estado: ObservableObject {
     @Published var preso = 0.0
     @Published var diasPreso = 0
     @Published var historico: [Movimento] = []
+    /// Moedas que ficaram no endereço antigo (carteira de uma árvore só) e já dá para trazer; e as que ainda estão presas lá.
+    @Published var antigoLivre = 0.0
+    @Published var antigoPreso = 0.0
     @Published var aviso: String?
     @Published var avisoBom = false
     @Published var ocupado = false
@@ -54,11 +58,60 @@ final class Estado: ObservableObject {
     init() {
         if robo {
             if ProcessInfo.processInfo.arguments.contains("-robo-com-carteira") { abrirDemo() } else { tela = .boasVindas }
-        } else if let frase = Cofre.frase {
-            abrir(frase: frase, nova: false, importada: false)
+        } else if Cofre.temCarteira {
+            // a frase guardada só é lida depois do Face ID, do Touch ID ou do código do iPhone
+            tela = .bloqueada
         } else {
             tela = .boasVindas
         }
+    }
+
+    /// Quando o app saiu da frente (nil = está na frente).
+    private var saiuEm: Date?
+    private var pedindo = false
+
+    /// Pede o Face ID, o Touch ID ou o código do iPhone. Só depois do "sim" do sistema a frase
+    /// é lida do Keychain. A biometria não sai do aparelho nem passa pelo app.
+    /// iPhone sem código configurado abre direto (não há o que pedir).
+    func pedirDesbloqueio() {
+        guard tela == .bloqueada, !pedindo else { return }
+        pedindo = true
+        Task {
+            defer { pedindo = false }
+            let ctx = LAContext()
+            var erro: NSError?
+            if ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &erro) {
+                let ok = (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Abrir a carteira Capsula")) ?? false
+                guard ok else { return }
+            }
+            guard tela == .bloqueada else { return }
+            if let frase = Cofre.frase {
+                abrir(frase: frase, nova: false, importada: false)
+            } else {
+                aviso = "Não consegui ler a carteira guardada."; avisoBom = false
+            }
+        }
+    }
+
+    /// Fecha a sessão: a chave e os dados saem da memória. A frase continua no Keychain.
+    func bloquear() {
+        guard !robo, carteira != nil, Cofre.temCarteira else { return }
+        limparSessao()
+        tela = .bloqueada
+    }
+
+    func saiuDaFrente() { if saiuEm == nil { saiuEm = Date() } }
+
+    /// Voltou para a frente: depois de um minuto fora, a sessão fecha sozinha.
+    func voltouParaFrente() {
+        let fora = saiuEm.map { Date().timeIntervalSince($0) } ?? 0
+        saiuEm = nil
+        if fora > 60 { bloquear() }
+    }
+
+    private func limparSessao() {
+        carteira = nil; saldo = nil; preso = 0; diasPreso = 0; historico = []; aviso = nil; avisoBom = false; antigoLivre = 0; antigoPreso = 0
+        conversas = []; epocaPublicada = -1; blocos = []; resumo = nil; blocoAberto = nil
     }
 
     /// Frase nova. Com foto, os pixels entram na mistura junto com o sorteio do aparelho (nunca no lugar dele).
@@ -149,10 +202,47 @@ final class Estado: ObservableObject {
                 let (sal, his) = (try await s, try await h)
                 saldo = sal.livre; preso = sal.preso; diasPreso = sal.dias; historico = his
                 if !avisoBom { aviso = nil }
+                // endereço antigo das mesmas palavras: o nó cobra 0,02 de gas além do valor enviado
+                if let antiga = await Task.detached(operation: { c.antiga() }).value, let a = try? await n.saldo(antiga.endereco) {
+                    antigoLivre = max(0, min(a.livre, a.livre + a.preso - Estado.gas))
+                    antigoPreso = a.preso
+                } else {
+                    antigoLivre = 0; antigoPreso = 0
+                }
             } catch {
                 mostrar(erro: error, padrao: "Não consegui atualizar.")
             }
             ocupado = false
+        }
+    }
+
+    static let gas = 0.02
+
+    /// Manda para o endereço novo (tríade) tudo o que dá para enviar do endereço antigo. Assina a carteira antiga.
+    func trazerSaldoAntigo() {
+        guard let c = carteira, !robo else { return }
+        let micro = Int64((antigoLivre * 100_000_000).rounded(.down))
+        guard micro > 0 else { return }
+        ocupado = true
+        let n = No(base: no)
+        Task {
+            do {
+                let pedido = try await Task.detached { () throws -> PedidoAssinado in
+                    guard let antiga = c.antiga() else { throw ErroPedido.enderecoInvalido }
+                    return try Pedido.transferencia(carteira: antiga, para: c.endereco, micro: micro,
+                                                    ts: Int64(Date().timeIntervalSince1970), nonce: hex(Apoio.aleatorio(16)))
+                }.value
+                try await n.enviar(pedido)
+                ocupado = false
+                antigoLivre = 0
+                atualizar()
+                aviso = "Saldo a caminho do endereço novo."; avisoBom = true
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
+                atualizar()
+            } catch {
+                ocupado = false
+                mostrar(erro: error, padrao: "Não consegui trazer o saldo.")
+            }
         }
     }
 
@@ -319,8 +409,7 @@ final class Estado: ObservableObject {
 
     func sair() {
         if !robo { Cofre.apagarCarteira() }
-        carteira = nil; saldo = nil; preso = 0; historico = []; aviso = nil
-        conversas = []; epocaPublicada = -1; blocos = []; resumo = nil; blocoAberto = nil
+        limparSessao()
         tela = .boasVindas
     }
 

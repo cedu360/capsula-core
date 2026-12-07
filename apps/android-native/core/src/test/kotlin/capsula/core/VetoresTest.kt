@@ -74,7 +74,7 @@ class VetoresTest {
         val seed = Frase.seed(frase)
         assertEquals(v.getString("seed"), hex(seed))
         assertEquals(v.getString("semente_assinatura"), hex(Frase.sementeDaAssinatura(seed)))
-        val carteira = Carteira.deFrase(frase)
+        val carteira = Carteira.deFrase(frase).antiga!!   // este vetor é o da carteira comum (endereço antigo)
         assertEquals(v.getString("publica"), carteira.chavePublica)
         assertEquals(v.getString("endereco"), carteira.endereco)
         val ass = v.getJSONArray("assinaturas")
@@ -206,6 +206,39 @@ class AoVivoTest {
         return codigo to (runCatching { org.json.JSONObject(texto) }.getOrElse { org.json.JSONObject().put("texto", texto) })
     }
 
+    /** Trazer o saldo: o endereço antigo (carteira comum) manda tudo o que pode para o endereço novo (tríade) das mesmas palavras. */
+    @Test fun trazSaldoDoEnderecoAntigo() {
+        val base = System.getenv("CAPSULA_AO_VIVO") ?: return
+        val c = Carteira.deFrase(Frase.deEntropia(ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }))
+        val antiga = c.antiga!!
+        val (ca, ja) = chamar(base, "POST", "/token/airdrop", """{"address":"${antiga.endereco}"}""".toByteArray(), mapOf("Content-Type" to "application/json"))
+        assertEquals("airdrop: $ja", 200, ca)
+        println("airdrop: $ja")
+        var antes = org.json.JSONObject()
+        for (tentativa in 0 until 20) {     // o bloco do airdrop fecha alguns segundos depois
+            Thread.sleep(2000)
+            antes = chamar(base, "GET", "/token/balance?address=${antiga.endereco}").second
+            if (antes.optDouble("balance", 0.0) > 0) break
+        }
+        val livre = antes.getDouble("free")
+        val trazer = minOf(livre, antes.getDouble("balance") - 0.02)
+        assertTrue("nada para trazer: $antes", trazer > 0)
+        val micro = java.math.BigDecimal.valueOf(trazer).setScale(8, java.math.RoundingMode.DOWN).movePointRight(8).toLong()
+        val p = Pedido.transferencia(antiga, c.endereco, micro, System.currentTimeMillis() / 1000, hex(ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }))
+        val (ce, je) = chamar(base, p.metodo, p.caminho, p.corpo, p.cabecalhos)
+        assertEquals("trazer: $je", 200, ce)
+        var novo = org.json.JSONObject()
+        for (tentativa in 0 until 15) {
+            Thread.sleep(2000)
+            novo = chamar(base, "GET", "/token/balance?address=${c.endereco}").second
+            if (novo.optDouble("balance", 0.0) > 0) break
+        }
+        val sobrou = chamar(base, "GET", "/token/balance?address=${antiga.endereco}").second
+        println("trazer: antes $antes\nnovo: $novo\nantigo depois: $sobrou")
+        assertEquals(trazer, novo.getDouble("balance"), 1e-6)
+        assertEquals(0.0, sobrou.getDouble("balance"), 1e-6)
+    }
+
     @Test fun enviaDeVerdade() {
         val base = System.getenv("CAPSULA_AO_VIVO") ?: return
         val sorte = java.security.SecureRandom()
@@ -314,7 +347,7 @@ class ChatTest {
         val k = v.getJSONObject("cartao")
         assertEquals(k.getString("sha256_do_texto_assinado"), hex(sha256(Chat.mensagemCartao(k.getString("endereco"), k.getInt("epoca"), k.getString("pubkey")))))
         val m = v.getJSONObject("mensagem"); val e = m.getJSONObject("encrypted")
-        val bob = Carteira.deFrase(m.getString("frase_de_quem_recebe"))
+        val bob = Carteira.deFrase(m.getString("frase_de_quem_recebe")).antiga!!   // vetor do nó feito com a carteira comum
         assertEquals(m.getString("para"), bob.endereco)
         val cif = Cifrado(e.getInt("epoca"), e.getString("token"), e.getString("nonce"), e.getString("ciphertext"))
         assertEquals(m.getString("sha256_do_texto_assinado_pelo_remetente"), hex(sha256(Chat.mensagemRemetente(m.getString("de"), m.getString("para"), m.getString("timestamp"), cif))))
@@ -389,5 +422,76 @@ class ChatAoVivoTest {
         assertEquals("confirmar: $jc", 200, cc)
         val (_, j2) = chamar(base, ChatPedidos.caixa(bia, agora(), nonce()))
         assertEquals(0, j2.getJSONArray("messages").length())
+    }
+}
+
+/** Tríade igual ao protótipo do nó (capsula/estudos/triade_capsula.py), byte a byte. */
+class TriadeTest {
+    private val v = JSONObject(javaClass.getResource("/vetores_triade.json")!!.readText())
+
+    @Test fun igualAoPython() {
+        val pontas = Triade.pontasDe24Palavras(v.getString("palavras"))
+        val ident = deHex(v.getString("ident")); val msg = deHex(v.getString("mensagem"))
+        val casos = v.getJSONArray("casos")
+        for (i in 0 until casos.length()) {
+            val c = casos.getJSONObject(i)
+            val nivel = Niveis.porNome(c.getString("nivel")); val frase = c.getString("frase"); val voltas = c.getInt("voltas")
+            val ficha = Triade.criar(pontas, ident, c.getInt("modo"), frase, nivel, voltas)
+            assertEquals(c.getString("ficha"), ficha.texto())
+            assertEquals(c.getString("centro"), hex(ficha.centro))
+            assertEquals(c.getString("endereco"), ficha.endereco)
+            assertEquals(ficha.texto(), Triade.Ficha.deTexto(c.getString("ficha")).texto())
+            val ass = c.getJSONArray("assinaturas")
+            for (j in 0 until ass.length()) {
+                val a = ass.getJSONObject(j)
+                val quais = a.getJSONArray("pontas")
+                val mapa = (0 until quais.length()).associate { quais.getInt(it) to pontas[quais.getInt(it)] }
+                val s = Triade.abrir(ficha, mapa, frase, voltas).assinar(msg)
+                assertEquals(a.getInt("tamanho"), s.size)
+                assertEquals(a.getString("sha256"), hex(sha256(s)))
+                assertTrue(Triade.conferir(ficha.centro, msg, s))
+                assertFalse(Triade.conferir(ficha.centro, msg + 1, s))
+                s[200] = (s[200].toInt() xor 1).toByte()
+                assertFalse(Triade.conferir(ficha.centro, msg, s))
+            }
+        }
+    }
+
+    @Test fun umaPontaNaoAssinaEPontaErradaNaoFecha() {
+        val pontas = Triade.pontasDe24Palavras(v.getString("palavras"))
+        val ficha = Triade.Ficha.deTexto(v.getJSONArray("casos").getJSONObject(1).getString("ficha").let { it })
+        val f0 = Triade.criar(pontas, deHex(v.getString("ident")), Triade.LADOS, "", Niveis.RAPIDA, 64)
+        assertEquals(1, ficha.temFrase)
+        assertTrue(runCatching { Triade.abrir(f0, mapOf(0 to pontas[0])) }.isFailure)
+        assertTrue(runCatching { Triade.abrir(f0, mapOf(0 to pontas[0], 1 to "outra ponta qualquer".toByteArray())) }.isFailure)
+    }
+
+    /** A carteira da rede: das 24 palavras ao centro, ao endereço e à assinatura (vetores do nó). */
+    @Test fun carteiraDaRede() {
+        val v = JSONObject(javaClass.getResource("/vetores_triade_rede.json")!!.readText())
+        val casos = v.getJSONArray("casos")
+        for (i in 0 until casos.length()) {
+            val c = casos.getJSONObject(i)
+            val seed = Frase.seed(c.getString("palavras"), c.getString("senha_extra"))
+            assertEquals(c.getString("seed"), hex(seed))
+            assertEquals(c.getString("base"), hex(Triade.baseDaSeed(seed)))
+            val pontas = Triade.pontasDaSeed(seed)
+            for (j in 0..2) assertEquals(c.getJSONArray("pontas").getString(j), hex(pontas[j]))
+            assertEquals(c.getString("ident"), hex(Triade.identDasPontas(pontas)))
+            val w = Carteira.deFrase(c.getString("palavras"), c.getString("senha_extra"))
+            assertTrue(w.emTriade)
+            assertEquals(c.getString("centro"), w.chavePublica)
+            assertEquals(c.getString("endereco"), w.endereco)
+            assertEquals(c.getString("chave_antiga"), w.antiga!!.chavePublica)
+            assertEquals(c.getString("endereco_antigo"), w.antiga!!.endereco)
+            val msg = deHex(c.getString("mensagem_hex"))
+            val s = w.assinar(msg)
+            assertEquals(c.getInt("assinatura_tamanho"), s.size)
+            assertEquals(c.getString("assinatura_cabecalho"), hex(s.copyOf(4)))
+            assertEquals(c.getString("assinatura_sha256"), hex(sha256(s)))
+            assertTrue(conferirDono(w.publica, msg, s))
+            assertFalse(conferirDono(w.antiga!!.publica, msg, s))
+            assertTrue(conferirDono(w.antiga!!.publica, msg, w.antiga!!.assinar(msg)))
+        }
     }
 }

@@ -26,9 +26,10 @@ struct Raiz: View {
     var body: some View {
         ZStack {
             Cor.fundo.ignoresSafeArea()
-            Pontos(forte: e.tela == .boasVindas || e.tela == .abrindo, animado: !e.robo).ignoresSafeArea()
+            Pontos(forte: e.tela == .boasVindas || e.tela == .abrindo || e.tela == .bloqueada, animado: !e.robo).ignoresSafeArea()
             switch e.tela {
             case .abrindo: Abrindo()
+            case .bloqueada: Bloqueada()
             case .boasVindas: BoasVindas()
             case .criar: Criar()
             case .importar: Importar()
@@ -320,6 +321,24 @@ struct GradeDePalavras: View {
 
 // MARK: telas
 
+/// Sessão fechada: a carteira está guardada no Keychain e só abre com o Face ID, o Touch ID ou o código do iPhone.
+struct Bloqueada: View {
+    @EnvironmentObject var e: Estado
+
+    var body: some View {
+        VStack(spacing: 14) {
+            LogoCapsula(altura: 88, comBrilho: true)
+            Text("Carteira bloqueada").font(.title3.weight(.semibold)).foregroundStyle(Cor.texto)
+            Nota("Sua carteira está guardada cifrada neste iPhone. Abra com o Face ID, o Touch ID ou o código do aparelho.")
+            Aviso(texto: e.aviso)
+            Botao(texto: "Desbloquear") { e.pedirDesbloqueio() }
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { e.pedirDesbloqueio() }
+    }
+}
+
 struct Abrindo: View {
     var body: some View {
         VStack(spacing: 14) {
@@ -353,7 +372,7 @@ struct BoasVindas: View {
                 CartaoSuperficie(padding: 14) {
                     Nota("Capsula é um modelo de criptografia pós-quântica. Foi desenhado para resistir aos ataques de Shor e de Grover, que ameaçam o RSA e a curva elíptica. A CEDUCOIN é a moeda que roda sobre ele.")
                     Rectangle().fill(Cor.borda.opacity(0.45)).frame(height: 1)
-                    Nota("Neste app, cada envio é assinado só com a função de hash SHAKE-256, sem curva elíptica, e as mensagens são fechadas com a chave do Mapa dos 9 Reinos. A tríade de árvores é a etapa seguinte do desenho, ainda em estudo.")
+                    Nota("Neste app, a sua carteira é uma tríade: das 24 palavras saem três pontas, de cada lado nasce uma árvore de assinatura e as três se encontram no centro, que é o seu endereço. Cada envio é assinado só com a função de hash SHAKE-256, sem curva elíptica, e as mensagens são fechadas com a chave do Mapa dos 9 Reinos.")
                     Rectangle().fill(Cor.borda.opacity(0.45)).frame(height: 1)
                     Nota("Sua chave nasce de 24 palavras e fica só neste aparelho. Versão beta, na rede de teste da CEDUCOIN.")
                 }
@@ -631,6 +650,21 @@ struct Inicio: View {
                     if e.ocupado { ProgressView().progressViewStyle(.linear).tint(Cor.nucleo) }
                 }
 
+                // Moedas que ficaram no endereço de antes da tríade
+                if e.antigoLivre > 0 || e.antigoPreso > 0 {
+                    CartaoSuperficie {
+                        Etiqueta(texto: "ENDEREÇO ANTIGO", cor: Cor.nucleo)
+                        Nota("Esta versão passou a sua carteira para a tríade e o endereço mudou. As mesmas 24 palavras continuam abrindo o endereço antigo.")
+                        if e.antigoLivre > 0 {
+                            Text("\(Valor.mostrar(e.antigoLivre)) CEDU para trazer").font(.subheadline.weight(.semibold)).foregroundColor(Cor.texto)
+                            Botao(texto: "Trazer para o endereço novo", ligado: !e.ocupado) { e.trazerSaldoAntigo() }
+                            Nota("A rede cobra 0,02 CEDU de taxa por esse envio.")
+                        } else {
+                            Nota("\(Valor.mostrar(e.antigoPreso)) CEDU ainda estão bloqueados lá. Quando a rede liberar, o botão de trazer aparece aqui.")
+                        }
+                    }
+                }
+
                 HStack(spacing: 12) {
                     Botao(texto: "Enviar") { e.ir(.enviar) }
                     Botao(texto: "Receber", fraco: true) { e.ir(.receber) }
@@ -863,7 +897,7 @@ struct Ajustes: View {
                 Etiqueta(texto: "CONEXÃO COM A REDE")
                 Campo(rotulo: "Endereço do nó (https://…)", texto: $no, teclado: .URL, id: "no")
                 Botao(texto: "Salvar endereço do nó", ligado: no.trimmingCharacters(in: .whitespaces) != e.no) { e.salvarNo(no) }
-                Nota("Assinatura sem contador: esta carteira não tem limite de envios e pode ser aberta em mais de um aparelho.")
+                Nota("Carteira em tríade: das 24 palavras saem três pontas, de cada lado nasce uma árvore de assinatura e as três se encontram no centro, que dá o seu endereço. Sem limite de envios, e pode ser aberta em mais de um aparelho.")
             }
             CartaoSuperficie {
                 Etiqueta(texto: "CHAVE E BACKUP", cor: Cor.nucleo)
@@ -879,6 +913,8 @@ struct Ajustes: View {
                         Aviso(texto: "Não consegui ler a carteira guardada.")
                     }
                 }
+                Botao(texto: "Bloquear agora", fraco: true) { e.bloquear() }
+                Nota("As 24 palavras entram uma vez só. Depois a carteira fica cifrada neste iPhone e abre com o Face ID, o Touch ID ou o código do aparelho. Ao bloquear, a chave sai da memória.")
                 Botao(texto: "Sair desta carteira", fraco: true) { sair = true }
             }
             Nota("Estudo: desenho sem revisão de especialista. Rede de teste, moedas sem valor.")

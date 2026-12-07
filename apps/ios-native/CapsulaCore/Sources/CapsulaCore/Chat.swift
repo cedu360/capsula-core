@@ -57,7 +57,7 @@ public enum Chat {
 
     private static func confere(_ chaveHex: String, _ dados: [UInt8], _ assinaturaHex: String) -> Bool {
         guard let chave = deHex(chaveHex), let a = deHex(assinaturaHex) else { return false }
-        return conferir(publica: chave, dados: dados, assinatura: a)
+        return conferirDono(chave: chave, dados: dados, assinatura: a)
     }
 
     /// O cartão é mesmo do endereço que diz ser, com chave bem formada e época que não está no futuro?

@@ -79,7 +79,7 @@ final class VetoresTests: XCTestCase {
         XCTAssertEqual(hex(seed), v["seed"] as! String)
         let sem = Frase.sementeDaAssinatura(seed: seed)
         XCTAssertEqual(hex(sem), v["semente_assinatura"] as! String)
-        let carteira = try Carteira(frase: frase)
+        let carteira = try Carteira(frase: frase).antiga()!   // este vetor é o da carteira comum (endereço antigo)
         XCTAssertEqual(carteira.chavePublica, v["publica"] as! String)
         XCTAssertEqual(carteira.endereco, v["endereco"] as! String)
         for a in v["assinaturas"] as! [[String: Any]] {
@@ -245,7 +245,7 @@ final class TrancaTests: XCTestCase {
         let m = v["mensagem"] as! [String: Any], e = m["encrypted"] as! [String: Any]
         let cif = Cifrado(epoca: e["epoca"] as! Int, token: e["token"] as! String, nonce: e["nonce"] as! String, ciphertext: e["ciphertext"] as! String)
         XCTAssertEqual(hex(sha256(Chat.mensagemRemetente(de: m["de"] as! String, para: m["para"] as! String, ts: m["timestamp"] as! String, cif))), m["sha256_do_texto_assinado_pelo_remetente"] as! String)
-        let bob = try Carteira(frase: m["frase_de_quem_recebe"] as! String)
+        let bob = try Carteira(frase: m["frase_de_quem_recebe"] as! String).antiga()!   // vetor do nó feito com a carteira comum
         XCTAssertEqual(bob.endereco, m["para"] as! String)
         // o token do vetor abre com a chave do Bob e dá o segredo do vetor
         XCTAssertEqual(hex(Tranca.abrir(bob.chaveDoChat(epoca: cif.epoca)!, pacote: deHex(cif.token)!)!), m["segredo"] as! String)
@@ -259,7 +259,7 @@ final class TrancaTests: XCTestCase {
     /// Mensagem inteira do nó: abre com a frase de quem recebe, e refeita com o mesmo sorteio sai igual byte a byte.
     func testMensagemDoNo() throws {
         let m = try vetores()["mensagem"] as! [String: Any], e = m["encrypted"] as! [String: Any]
-        let bob = try Carteira(frase: m["frase_de_quem_recebe"] as! String)
+        let bob = try Carteira(frase: m["frase_de_quem_recebe"] as! String).antiga()!   // vetor do nó feito com a carteira comum
         let cif = Cifrado(epoca: e["epoca"] as! Int, token: e["token"] as! String, nonce: e["nonce"] as! String, ciphertext: e["ciphertext"] as! String)
         let aberta = try bob.decifrar(de: m["de"] as! String, ts: m["timestamp"] as! String, cif)
         XCTAssertEqual(aberta.texto, m["texto"] as! String)
@@ -285,4 +285,75 @@ final class TrancaTests: XCTestCase {
         XCTAssertThrowsError(try ChatPedidos.confirmar(bia, ids: ["xyz"], ts: 1, nonce: String(repeating: "ab", count: 16)))
     }
     #endif
+}
+
+/// Tríade igual ao protótipo do nó (capsula/estudos/triade_capsula.py), byte a byte.
+final class TriadeTests: XCTestCase {
+    func vetores() throws -> [String: Any] {
+        let url = Bundle.module.url(forResource: "Vetores/vetores_triade", withExtension: "json")!
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    }
+
+    func testIgualAoPython() throws {
+        let v = try vetores()
+        let pontas = Triade.pontasDe24Palavras(v["palavras"] as! String)!
+        let ident = deHex(v["ident"] as! String)!, msg = deHex(v["mensagem"] as! String)!
+        for c in v["casos"] as! [[String: Any]] {
+            let nivel = Nivel.porNome(c["nivel"] as! String)!, frase = c["frase"] as! String, voltas = c["voltas"] as! Int
+            let ficha = try Triade.criar(pontas: pontas, ident: ident, modo: UInt8(c["modo"] as! Int), frase: frase, nivel: nivel, voltas: voltas)
+            XCTAssertEqual(ficha.texto(), c["ficha"] as! String)
+            XCTAssertEqual(hex(ficha.centro), c["centro"] as! String)
+            XCTAssertEqual(ficha.endereco, c["endereco"] as! String)
+            XCTAssertEqual(try Triade.Ficha(texto: c["ficha"] as! String), ficha)
+            for a in c["assinaturas"] as! [[String: Any]] {
+                var mapa = [Int: [UInt8]]()
+                for q in a["pontas"] as! [Int] { mapa[q] = pontas[q] }
+                var s = try Triade.abrir(ficha: ficha, pontas: mapa, frase: frase, voltas: voltas).assinar(msg)
+                XCTAssertEqual(s.count, a["tamanho"] as! Int)
+                XCTAssertEqual(hex(sha256(s)), a["sha256"] as! String)
+                XCTAssertTrue(Triade.conferir(centro: ficha.centro, dados: msg, assinatura: s))
+                XCTAssertFalse(Triade.conferir(centro: ficha.centro, dados: msg + [1], assinatura: s))
+                s[200] ^= 1
+                XCTAssertFalse(Triade.conferir(centro: ficha.centro, dados: msg, assinatura: s))
+            }
+        }
+    }
+
+    func testUmaPontaNaoAssina() throws {
+        let v = try vetores()
+        let pontas = Triade.pontasDe24Palavras(v["palavras"] as! String)!
+        let f = try Triade.criar(pontas: pontas, ident: deHex(v["ident"] as! String)!, nivel: .rapida, voltas: 64)
+        XCTAssertThrowsError(try Triade.abrir(ficha: f, pontas: [0: pontas[0]]))
+        XCTAssertThrowsError(try Triade.abrir(ficha: f, pontas: [0: pontas[0], 1: Array("outra ponta qualquer".utf8)]))
+    }
+
+    /// A carteira da rede: das 24 palavras ao centro, ao endereço e à assinatura (vetores do nó).
+    func testCarteiraDaRede() throws {
+        let url = Bundle.module.url(forResource: "Vetores/vetores_triade_rede", withExtension: "json")!
+        let v = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        for c in v["casos"] as! [[String: Any]] {
+            let palavras = c["palavras"] as! String, senha = c["senha_extra"] as! String
+            let seed = Frase.seed(palavras, senhaExtra: senha)
+            XCTAssertEqual(hex(seed), c["seed"] as! String)
+            XCTAssertEqual(hex(Triade.baseDaSeed(seed)), c["base"] as! String)
+            let pontas = Triade.pontasDaSeed(seed)
+            XCTAssertEqual(pontas.map { hex($0) }, c["pontas"] as! [String])
+            XCTAssertEqual(hex(Triade.identDasPontas(pontas)), c["ident"] as! String)
+            let w = try Carteira(frase: palavras, senhaExtra: senha)
+            XCTAssertTrue(w.emTriade)
+            XCTAssertEqual(w.chavePublica, c["centro"] as! String)
+            XCTAssertEqual(w.endereco, c["endereco"] as! String)
+            let antiga = w.antiga()!
+            XCTAssertEqual(antiga.chavePublica, c["chave_antiga"] as! String)
+            XCTAssertEqual(antiga.endereco, c["endereco_antigo"] as! String)
+            let msg = deHex(c["mensagem_hex"] as! String)!
+            let s = w.assinar(msg)
+            XCTAssertEqual(s.count, c["assinatura_tamanho"] as! Int)
+            XCTAssertEqual(hex(Array(s[0..<4])), c["assinatura_cabecalho"] as! String)
+            XCTAssertEqual(hex(sha256(s)), c["assinatura_sha256"] as! String)
+            XCTAssertTrue(conferirDono(chave: w.publica, dados: msg, assinatura: s))
+            XCTAssertFalse(conferirDono(chave: antiga.publica, dados: msg, assinatura: s))
+            XCTAssertTrue(conferirDono(chave: antiga.publica, dados: msg, assinatura: antiga.assinar(msg)))
+        }
+    }
 }

@@ -171,27 +171,54 @@ public enum Mensagem {
     }
 }
 
-/// Carteira aberta: chave + endereço. A assinatura não tem contador: nada para
-/// guardar entre um envio e outro, e a mesma carteira pode estar em vários aparelhos.
+/// Carteira aberta. A da rede é uma TRÍADE: das 24 palavras saem três pontas, de cada
+/// lado nasce uma árvore de assinatura e as três se encontram no centro, que é a chave
+/// pública e dá o endereço (ver Triade.daSeed). A carteira comum, de uma árvore só,
+/// continua existindo: é o endereço antigo das mesmas palavras (`antiga`).
+/// A assinatura não tem contador: nada para guardar entre um envio e outro.
 public final class Carteira {
-    public let chave: ChaveCapsula
+    private let comum: ChaveCapsula?
+    private let triade: Triade.Assinante?
+    /// Chave pública: o centro da tríade, ou a pública da árvore na carteira comum.
+    public let publica: [UInt8]
     public let endereco: String
-    public var chavePublica: String { hex(chave.publica) }
+    public var chavePublica: String { hex(publica) }
+    public var emTriade: Bool { triade != nil }
     /// Semente das chaves de mensagens. Nula se a carteira foi aberta sem a seed.
     let sementeChat: [UInt8]?
+    private let sementeAntiga: [UInt8]?
+    private var antigaAberta: Carteira?
     private var chavesDoChat = [Int: Tranca.Chave]()
     private let trava = NSLock()
 
+    /// Carteira comum (uma árvore), a partir da semente de 32 bytes.
     public init(semente: [UInt8], sementeChat: [UInt8]? = nil) throws {
-        chave = try ChaveCapsula(semente: semente)
+        let chave = try ChaveCapsula(semente: semente)
+        comum = chave; triade = nil
+        publica = chave.publica
         endereco = enderecoDe(publica: chave.publica)
         self.sementeChat = sementeChat
+        sementeAntiga = nil
     }
 
-    public convenience init(frase: String) throws {
+    /// A carteira da rede: tríade nascida das 24 palavras (com a senha extra do BIP-39, se houver).
+    public init(frase: String, senhaExtra: String = "") throws {
         try Frase.validar(frase)
-        let seed = Frase.seed(frase)
-        try self.init(semente: Frase.sementeDaAssinatura(seed: seed), sementeChat: Chat.sementeDoChat(seed: seed))
+        let seed = Frase.seed(frase, senhaExtra: senhaExtra)
+        let t = try Triade.daSeed(seed)
+        comum = nil; triade = t
+        publica = t.ficha.centro
+        endereco = enderecoDe(publica: publica)
+        sementeChat = Chat.sementeDoChat(seed: seed)
+        sementeAntiga = Frase.sementeDaAssinatura(seed: seed)
+    }
+
+    /// O endereço antigo das mesmas 24 palavras (carteira comum). Abrir custa uma árvore: só quando for preciso.
+    public func antiga() -> Carteira? {
+        guard let s = sementeAntiga else { return nil }
+        trava.lock(); defer { trava.unlock() }
+        if antigaAberta == nil { antigaAberta = try? Carteira(semente: s, sementeChat: sementeChat) }
+        return antigaAberta
     }
 
     /// Chave de trancar desta carteira numa época (guardada: refazer custa uns décimos de segundo).
@@ -204,7 +231,7 @@ public final class Carteira {
         return c
     }
 
-    public func assinar(_ dados: [UInt8]) -> [UInt8] { chave.assinar(dados) }
+    public func assinar(_ dados: [UInt8]) -> [UInt8] { triade?.assinar(dados) ?? comum!.assinar(dados) }
 }
 
 /// Valores em CEDUCOIN. Na chain o valor assinado é inteiro: 1 CEDU = 100.000.000 micro.

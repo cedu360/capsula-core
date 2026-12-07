@@ -141,13 +141,28 @@ object Mensagem {
 }
 
 /**
- * Carteira aberta: chave + endereço. A assinatura não tem contador: nada para
- * guardar entre um envio e outro, e a mesma carteira pode estar em vários aparelhos.
+ * Carteira aberta. A da rede é uma TRÍADE: das 24 palavras saem três pontas, de cada
+ * lado nasce uma árvore de assinatura e as três se encontram no centro, que é a chave
+ * pública e dá o endereço (ver Triade.daSeed). A carteira comum, de uma árvore só,
+ * continua existindo: é o endereço antigo das mesmas palavras (`antiga`).
+ * A assinatura não tem contador: nada para guardar entre um envio e outro.
  */
-class Carteira(semente: ByteArray, private val sementeChat: ByteArray? = null) {
-    val chave = ChaveCapsula(semente)
-    val endereco = enderecoDe(chave.publica)
-    val chavePublica = hex(chave.publica)
+class Carteira private constructor(
+    private val comum: ChaveCapsula?,
+    private val triade: Triade.Assinante?,
+    private val sementeChat: ByteArray?,
+    private val sementeAntiga: ByteArray?,
+) {
+    /** Carteira comum (uma árvore), a partir da semente de 32 bytes. */
+    constructor(semente: ByteArray, sementeChat: ByteArray? = null) : this(ChaveCapsula(semente), null, sementeChat, null)
+
+    /** Chave pública: o centro da tríade, ou a pública da árvore na carteira comum. */
+    val publica: ByteArray = triade?.ficha?.centro ?: comum!!.publica
+    val endereco = enderecoDe(publica)
+    val chavePublica = hex(publica)
+    val emTriade get() = triade != null
+    /** O endereço antigo das mesmas 24 palavras (carteira comum). Abrir custa uma árvore: só quando for preciso. */
+    val antiga: Carteira? by lazy { sementeAntiga?.let { Carteira(it, sementeChat) } }
     private val chavesDoChat = HashMap<Int, Tranca.Chave>()
 
     /** Chave de trancar desta carteira numa época (guardada: refazer custa uns décimos de segundo). */
@@ -157,14 +172,14 @@ class Carteira(semente: ByteArray, private val sementeChat: ByteArray? = null) {
     }
 
     companion object {
-        fun deFrase(frase: String): Carteira {
+        fun deFrase(frase: String, senhaExtra: String = ""): Carteira {
             Frase.validar(frase)
-            val seed = Frase.seed(frase)
-            return Carteira(Frase.sementeDaAssinatura(seed), Chat.sementeDoChat(seed))
+            val seed = Frase.seed(frase, senhaExtra)
+            return Carteira(null, Triade.daSeed(seed), Chat.sementeDoChat(seed), Frase.sementeDaAssinatura(seed))
         }
     }
 
-    fun assinar(dados: ByteArray): ByteArray = chave.assinar(dados)
+    fun assinar(dados: ByteArray): ByteArray = triade?.assinar(dados) ?: comum!!.assinar(dados)
 
     /** Cartão de chat: a chave de trancar da época com a prova de que é deste endereço. */
     fun cartaoChat(epoca: Int): CartaoChat {

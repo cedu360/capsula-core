@@ -17,8 +17,8 @@ android {
         applicationId = "app.capsula.carteira"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("CAPSULA_VERSION_CODE") ?: "2").toInt()
-        versionName = "0.2.0"
+        versionCode = (System.getenv("CAPSULA_VERSION_CODE") ?: "3").toInt()
+        versionName = "0.3.0"
         // endereço do nó que já vem preenchido (pode trocar nos Ajustes do app)
         buildConfigField("String", "NO_PADRAO", "\"${System.getenv("CAPSULA_NO") ?: "https://no-capsula-production.up.railway.app"}\"")
     }
@@ -59,6 +59,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.google.zxing:core:3.5.3")          // desenha os QR
+    implementation("androidx.biometric:biometric:1.1.0")   // digital, rosto ou senha do aparelho para abrir a sessão
     implementation("androidx.print:print:1.1.0")           // imprime o QR dos 24 números
     // leitor de QR do Google: abre a câmera numa tela própria, sem o app pedir permissão de câmera
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
