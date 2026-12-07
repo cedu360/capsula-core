@@ -40,11 +40,11 @@ for (const e of v.epocas) {
   else if (hex(T.sementeDaEpoca(de(e.semente), e.epoca)) !== e.semente_da_epoca) erros.push("semente da época " + e.epoca);
 }
 for (const w of v.carteiras) {
-  const c = await K.abrir(w.frase, w.senha_extra);
+  const c = await K.abrirComum(w.frase, w.senha_extra);
   if (c.endereco !== w.endereco) erros.push("endereço " + w.endereco);
   if (sha(de(c.chatPublicaDaEpoca(w.epoca))) !== w.sha256_da_publica_da_epoca) erros.push("chave de chat " + w.endereco);
 }
-const m = v.mensagem, bob = await K.abrir(m.frase_de_quem_recebe, "");
+const m = v.mensagem, bob = await K.abrirComum(m.frase_de_quem_recebe, "");
 const aberta = await bob.decifrar({ from_address: m.de, timestamp: m.timestamp, encrypted: m.encrypted });
 if (aberta.texto !== m.texto) erros.push("mensagem do vetor não abriu");
 process.stdout.write(JSON.stringify({ chaves, erros }));

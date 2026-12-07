@@ -1,14 +1,16 @@
-    // Em produção, o frontend (capsuleos.com) e a API (api.capsuleos.com) serão origens diferentes.
+    // O frontend e a API podem estar em origens diferentes (ver CAPSULA_API_BASE no index.html).
     // Você pode setar window.CAPSULA_API_BASE antes do script para apontar para a API.
     const API = window.CAPSULA_API_BASE || location.origin;
     let SESSION_TOKEN = localStorage.getItem('capsula_session_token') || '';
 
     // ── Sessão segura em memória ──────────────────────────────────────
-    // Mnemonic nunca fica em localStorage nem no DOM após login.
+    // As palavras secretas NÃO ficam guardadas: nem em localStorage, nem no DOM, nem
+    // na memória depois de entrar. Delas saem as chaves (chaves.js) e as palavras
+    // são esquecidas na hora. Não existe botão para mostrá-las de novo.
     // _SESSION é destruído ao encerrar sessão ou por auto-lock.
-    // mnemonic: fica só aqui, para o botão "ver minhas palavras"; nunca é enviado.
-    // carteira: chaves derivadas no navegador (chaves.js) — é ela que assina.
-    let _SESSION = { mnemonic: '', passphrase: '', carteira: null };
+    // carteira: a carteira em tríade, que assina. antiga: a carteira de uma árvore
+    // só das mesmas palavras, guardada só para trazer o saldo do endereço antigo.
+    let _SESSION = { carteira: null, antiga: null };
     const _LOCK_SECONDS = 30 * 60; // 30 minutos
     let _lockSecondsLeft = _LOCK_SECONDS;
     let _lockInterval = null;
@@ -35,8 +37,10 @@
 
     // Só para o que ainda roda com a seed no nó: arquivos cifrados e assinatura
     // de documentos. O nó recusa isso pela rede — funciona no seu próprio nó.
+    // Desligado: o site não guarda mais as palavras depois de entrar, então não
+    // tem o que mandar.
     function getBodyComSeed(extra = {}) {
-      return { mnemonic: _SESSION.mnemonic, passphrase: _SESSION.passphrase || '', ...extra };
+      throw new Error('Esta função está desligada nesta versão: ela precisava mandar as palavras secretas para o nó.');
     }
 
     function carteiraAberta() {
@@ -164,33 +168,39 @@
     async function activate() {
       setErr('');
 
-      // Lê mnemonic do DOM (pré-login) ou da sessão já ativa (re-ativação)
-      const rawMnemonic = _SESSION.mnemonic || document.getElementById('mnemonic').value.trim();
-      const rawPassphrase = (_SESSION.mnemonic ? _SESSION.passphrase : document.getElementById('passphrase').value) || '';
+      // Lê as palavras do formulário. Com a sessão já ativa e o formulário vazio,
+      // segue com a carteira que já está aberta (as palavras não ficaram guardadas).
+      const rawMnemonic = document.getElementById('mnemonic').value.trim();
+      const rawPassphrase = document.getElementById('passphrase').value || '';
+      const anterior = { carteira: _SESSION.carteira, antiga: _SESSION.antiga };
 
-      if (!rawMnemonic)
-        throw new Error('Cole o mnemonic.');
+      if (!rawMnemonic && !_SESSION.carteira)
+        throw new Error('Cole as suas palavras secretas.');
 
       // As chaves nascem AQUI, no navegador. Para o nó vão só a chave pública e
       // a assinatura de cada operação.
-      const carteira = await CapsulaChaves.abrir(rawMnemonic, rawPassphrase);
+      let carteira = _SESSION.carteira;
+      if (rawMnemonic) {
+        carteira = await CapsulaChaves.abrir(rawMnemonic, rawPassphrase);
+        _SESSION.antiga = await CapsulaChaves.abrirComum(rawMnemonic, rawPassphrase);
+      }
       _SESSION.carteira = carteira;
       let j;
       try {
         const r = await postJson('/wallet/inspect', {});
         j = await r.json();
       } catch (e) {
-        _SESSION.carteira = null;
+        _SESSION.carteira = rawMnemonic ? null : anterior.carteira;
+        _SESSION.antiga = rawMnemonic ? null : anterior.antiga;
         throw e;
       }
       if (j.address !== carteira.endereco) {
         _SESSION.carteira = null;
+        _SESSION.antiga = null;
         throw new Error('O nó calculou outro endereço para esta seed: ele está com uma versão antiga do Capsula.');
       }
 
-      // ── Guarda em memória e apaga do DOM imediatamente ──
-      _SESSION.mnemonic = rawMnemonic;
-      _SESSION.passphrase = rawPassphrase;
+      // ── As palavras saem do formulário e não ficam em lugar nenhum ──
       clearSensitiveUI();               // zera textarea + passphrase + preview
       _showSessionBar();                // troca form pela barra de sessão
 
@@ -206,6 +216,7 @@
       }
 
       await loadBalance();
+      conferirEnderecoAntigo().catch(() => { });
       refreshUploadQuota(j.address).catch(() => { });
 
       return j;
@@ -249,9 +260,9 @@
     function doLockSession() {
       clearInterval(_lockInterval);
       esconderPalavrasNovas();
-      _SESSION.mnemonic = '';
-      _SESSION.passphrase = '';
+      esconderEnderecoAntigo();
       _SESSION.carteira = null;
+      _SESSION.antiga = null;
       _chatAddress = null;
       if (_chatWs) { try { _chatWs.close(); } catch (_) { } _chatWs = null; }
       // Mostra form de login novamente, esconde barra de sessão e walletKV
@@ -268,35 +279,6 @@
       showTab('wallet');
     }
 
-    function doShowSeed() {
-      if (!_SESSION.mnemonic) { showToast('Nenhuma sessão ativa.', 'warn'); return; }
-      const modal = document.getElementById('seedModal');
-      const display = document.getElementById('seedDisplay');
-      display.textContent = _SESSION.mnemonic;
-      modal.style.display = 'flex';
-      let t = 10;
-      const countdown = document.getElementById('seedModalTimer');
-      const countdownLabel = document.getElementById('seedCountdownLabel');
-      const iv = setInterval(() => {
-        t--;
-        if (countdown) countdown.textContent = t + 's';
-        if (countdownLabel) countdownLabel.textContent = t;
-        if (t <= 0) { clearInterval(iv); closeSeedModal(); }
-      }, 1000);
-      modal._closeTimer = iv;
-    }
-
-    function closeSeedModal() {
-      const modal = document.getElementById('seedModal');
-      modal.style.display = 'none';
-      clearInterval(modal._closeTimer);
-      document.getElementById('seedDisplay').textContent = '';
-    }
-
-    // Fecha modal de seed com Escape
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') closeSeedModal();
-    });
 
     async function refreshUploadQuota(address) {
       if (!address) {
@@ -889,7 +871,7 @@ Este instrumento não transfere ao Distribuidor qualquer direito de propriedade 
     // Rede de segurança: nenhum modal pode prender o usuário na tela.
     // Clicar no fundo escuro ou apertar Esc sempre fecha.
     (function habilitarSaidaDosModais() {
-      const MODAIS = ['newAcctModal', 'icpModal', 'seedModal'];
+      const MODAIS = ['newAcctModal', 'icpModal'];
       const fechar = (el) => { if (el) el.style.display = 'none' };
 
       document.addEventListener('click', (ev) => {
@@ -1307,6 +1289,77 @@ Este instrumento não transfere ao Distribuidor qualquer direito de propriedade 
         if (hBal) hBal.textContent = `${balStr} CEDU`;
       } catch (e) {
         // não derruba UI
+      }
+    }
+
+    // O endereço da carteira sai do centro da tríade. As mesmas 24 palavras ainda
+    // abrem o endereço de antes (uma árvore só): se sobrou saldo lá, oferece trazer.
+    const GAS_DO_ENVIO = 0.02;     // taxa de uma transferência (LEDGER_FEE do nó)
+    let _antiga = null;            // { carteira, valor }
+
+    function esconderEnderecoAntigo() {
+      _antiga = null;
+      const c = document.getElementById('cxAntigo');
+      if (c) c.style.display = 'none';
+    }
+
+    async function conferirEnderecoAntigo() {
+      esconderEnderecoAntigo();
+      const antiga = _SESSION.antiga;
+      if (!antiga || !carteiraAberta()) return;
+      if (antiga.endereco === _SESSION.carteira.endereco) return;
+      const j = await getJson('/token/balance?address=' + encodeURIComponent(antiga.endereco) + '&token=CEDUCOIN');
+      const saldo = Number(j.balance || 0);
+      if (!(saldo > 0)) return;
+      const livre = Number(j.free === undefined ? saldo : j.free);
+      const valor = Math.floor((Math.min(livre, saldo - GAS_DO_ENVIO)) * 1e6) / 1e6;
+      const caixa = document.getElementById('cxAntigo');
+      const texto = document.getElementById('cxAntigoTexto');
+      const botao = document.getElementById('cxAntigoBtn');
+      const msg = document.getElementById('cxAntigoMsg');
+      if (!caixa || !texto || !botao) return;
+      if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+      const curto = antiga.endereco.slice(0, 10) + '…' + antiga.endereco.slice(-6);
+      if (valor > 0) {
+        _antiga = { carteira: antiga, valor: valor };
+        texto.textContent = `Esta carteira tem ${saldo} CEDUCOIN no endereço de antes da tríade (${curto}). `
+          + `Dá para trazer ${valor} para o endereço novo; a rede cobra ${GAS_DO_ENVIO} de taxa pelo envio.`;
+        botao.style.display = '';
+        botao.disabled = false;
+      } else {
+        texto.textContent = `Esta carteira tem ${saldo} CEDUCOIN no endereço de antes da tríade (${curto}), `
+          + 'mas eles ainda estão presos (moedas de teste recém-recebidas). Você pode pedir moedas de teste no endereço novo.';
+        botao.style.display = 'none';
+      }
+      caixa.style.display = 'block';
+    }
+
+    async function trazerSaldoAntigo() {
+      const msg = document.getElementById('cxAntigoMsg');
+      const botao = document.getElementById('cxAntigoBtn');
+      const diz = (t, cor) => { if (msg) { msg.style.display = 'block'; msg.textContent = t; msg.style.color = cor || 'var(--muted)'; } };
+      if (!_antiga || !carteiraAberta()) return;
+      const para = _SESSION.carteira.endereco, valor = _antiga.valor;
+      if (botao) botao.disabled = true;
+      diz('Assinando com a chave do endereço antigo…');
+      try {
+        // este pedido é assinado pela carteira ANTIGA: é dela que o saldo sai
+        const r = await CapsulaChaves.fetchAssinado(_antiga.carteira, API + '/token/transfer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: para, amount: valor, token: 'CEDUCOIN' }),
+          tx: { para: para, valor: CapsulaChaves.paraMicro(valor), token: 'CEDUCOIN' },
+        });
+        const j = await r.json();
+        if (!r.ok) { diz('❌ ' + (j.detail || JSON.stringify(j)), '#f87171'); if (botao) botao.disabled = false; return; }
+        diz(`✅ ${valor} CEDUCOIN a caminho do endereço novo. O saldo aparece em alguns segundos.`, '#4ade80');
+        if (botao) botao.style.display = 'none';
+        _antiga = null;
+        setTimeout(() => { loadBalance(); }, 4000);
+        setTimeout(() => { loadBalance(); conferirEnderecoAntigo().catch(() => { }); }, 12000);
+      } catch (e) {
+        diz('❌ Erro de rede. Tente novamente.', '#f87171');
+        if (botao) botao.disabled = false;
       }
     }
 
@@ -1834,7 +1887,7 @@ Este instrumento não transfere ao Distribuidor qualquer direito de propriedade 
       // Sem isso, activate() usaria a seed antiga (ela tem precedência sobre o
       // campo) e a tela mostraria 12 palavras novas para uma conta que não é a
       // ativa — o usuário anotaria a seed errada e perderia o acesso.
-      if (_SESSION.mnemonic) {
+      if (_SESSION.carteira) {
         const ok = confirm(
           'Você já está usando uma conta.\n\n' +
           'Criar uma conta nova troca de identidade: os arquivos e o saldo da ' +
@@ -1842,9 +1895,8 @@ Este instrumento não transfere ao Distribuidor qualquer direito de propriedade 
           'Já anotou a seed atual? Continuar?'
         );
         if (!ok) return;
-        _SESSION.mnemonic = '';
-        _SESSION.passphrase = '';
         _SESSION.carteira = null;
+        _SESSION.antiga = null;
       }
 
       // A seed é gerada NO NAVEGADOR (128 bits do gerador criptográfico dele).

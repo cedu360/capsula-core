@@ -4,14 +4,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="Como a carteira Capsula é construída: das 24 palavras à chave pública, a assinatura feita só com mistura, e os limites do estudo." />
+  <meta name="description" content="Como a carteira Capsula é construída: das 24 palavras às duas chaves (assinar, e trancar e abrir), a tríade de árvores e os limites do estudo." />
   <title>Como a carteira funciona · Capsula</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=3">
-  <link rel="stylesheet" href="site.css?v=1">
+  <link rel="stylesheet" href="site.css?v=2">
 </head>
 
 <body>
@@ -21,12 +21,13 @@
       <div class="brand-logo"><img src="logo.svg" alt="" /></div>
       <div>
         <div class="brand-name">Capsula</div>
-        <div class="brand-sub">Matriz de 9 Reinos · rede de teste</div>
+        <div class="brand-sub">Modelo de criptografia · versão beta</div>
       </div>
     </a>
     <nav class="cx-nav" aria-label="Seções do site">
-      <a href="./#como">Como funciona</a>
+      <a href="./#modelo">A criptografia</a>
       <a href="carteira.html" aria-current="page">A carteira por dentro</a>
+      <a href="tecnica.html">Página técnica</a>
       <a href="./#no">Ser um nó</a>
       <a href="./#app">App</a>
     </nav>
@@ -39,34 +40,37 @@
     <div class="cx-doc-abre">
       <div class="cx-olho">A carteira por dentro</div>
       <h1 class="cx-h1">Como a carteira Capsula é construída, <em>passo a passo.</em></h1>
-      <p class="cx-lide">Como a chave é criada, o que muda a cada assinatura, o que a protege de um computador
-        quântico e por que ela é diferente do ML-KEM. Descreve a assinatura que está na rede de teste: sem
-        contador, no nível forte.</p>
+      <p class="cx-lide">A carteira faz duas coisas com as mesmas 24 palavras: assina, que é o que move a moeda,
+        e tranca e abre, que é o que protege as mensagens. Esta página mostra como cada chave é criada, o que
+        muda e o que nunca muda, o que foi pensado contra um computador quântico e em que ela é diferente do
+        ML-KEM. Quem quer as contas exatas tem a <a href="tecnica.html">página técnica</a>.</p>
     </div>
 
     <div class="cx-respostas">
       <div class="cx-resposta">
-        <h3>Como a chave é criada</h3>
-        <p>Tudo nasce de 24 palavras sorteadas no seu aparelho. Delas sai uma semente de 32 bytes. Da semente saem,
-          só por mistura, milhares de números secretos, que viram correntes, depois folhas, depois uma árvore de
-          pais e filhos. O topo da árvore vira a chave pública, e dela sai o endereço.</p>
+        <h3>Como as chaves são criadas</h3>
+        <p>Tudo nasce de 24 palavras sorteadas no seu aparelho. Delas saem duas sementes de 32 bytes. Da primeira
+          nasce a chave de assinar: milhares de segredos que viram correntes, folhas e uma árvore de pais e
+          filhos, cujo topo é a chave pública e o endereço. Da segunda nasce a chave de trancar e abrir.</p>
       </div>
       <div class="cx-resposta">
         <h3>O que muda e o que não muda</h3>
         <p>As 24 palavras, a chave pública e o endereço nunca mudam. O que muda é a assinatura: cada mensagem
-          sorteia um lugar entre 2 elevado a 68 e mostra pedaços diferentes dos segredos. Não existe contador.</p>
+          sorteia um lugar entre 2 elevado a 68 e mostra pedaços diferentes dos segredos. Não existe contador. A
+          chave de trancar troca de matriz a cada 7 dias, sem trocar de palavras.</p>
       </div>
       <div class="cx-resposta">
-        <h3>O que a protege de um computador quântico</h3>
-        <p>A chave não usa conta com estrutura, como curva elíptica ou fatoração, que é o que o algoritmo de Shor
-          quebra. Ela depende só de a mistura SHAKE-256 não ter caminho de volta. Contra mistura, o melhor ataque
-          conhecido (Grover) corta a força pela metade, e por isso os números têm 256 bits.</p>
+        <h3>O que foi pensado contra um computador quântico</h3>
+        <p>Nenhuma das duas chaves usa curva elíptica ou fatoração, que é o que o algoritmo de Shor quebra. A de
+          assinar depende só de a mistura SHAKE-256 não ter caminho de volta, e contra mistura o melhor ataque
+          conhecido (Grover) corta a força pela metade: por isso os números têm 256 bits. A de trancar se apoia
+          em matriz com ruído, e os parâmetros dela ainda não foram analisados por ninguém de fora.</p>
       </div>
       <div class="cx-resposta">
         <h3>Por que é diferente do ML-KEM</h3>
-        <p>São ferramentas para trabalhos diferentes. O ML-KEM tranca e abre um segredo entre duas pessoas, com
-          reticulados. A chave da Capsula assina, só com mistura. O parente próximo dela no padrão do NIST é o
-          SLH-DSA.</p>
+        <p>O ML-KEM só tranca e abre, com reticulados em blocos. A Capsula tem as duas ferramentas: a de assinar,
+          só com mistura, parente do SLH-DSA, e a de trancar e abrir, com matriz e ruído como o ML-KEM, mas sem
+          os blocos e com a tabela nascida do Mapa dos 9 Reinos.</p>
       </div>
     </div>
 
@@ -74,12 +78,12 @@
       <nav class="cx-indice" aria-label="Capítulos">
         <b>Nesta página</b>
         <a href="#c1">1. As peças</a>
-        <a href="#c2">2. A criação da chave em 10 passos</a>
+        <a href="#c2">2. A chave de assinar em 10 passos</a>
         <a href="#c3">3. Assinar e conferir</a>
         <a href="#c4">4. O que muda e o que nunca muda</a>
         <a href="#c5">5. Contra um computador quântico</a>
-        <a href="#c6">6. Diferente do ML-KEM</a>
-        <a href="#c7">7. A tríade</a>
+        <a href="#c6">6. Trancar e abrir, e o ML-KEM</a>
+        <a href="#c7">7. A tríade de árvores</a>
         <a href="#c8">8. Limites, e o que falta</a>
         <a href="#c9">9. Palavras usadas</a>
       </nav>
@@ -121,8 +125,21 @@
   Qualquer pessoa confere a prova usando só a chave pública. A prova não revela a chave secreta e não serve para
   outra mensagem.</p>
 
+  <h3>As duas chaves da carteira</h3>
+  <p>A carteira não só assina. Das mesmas 24 palavras saem duas chaves, por caminhos separados, e uma não revela
+  a outra.</p>
+  <div class="cx-duas">
+    <div class="cx-cx"><h4>A chave de assinar</h4><p>Prova que uma transação veio do dono do endereço. É feita
+    só com mistura, em árvores de pais e filhos (capítulos 2 e 3). É ela que move a moeda.</p></div>
+    <div class="cx-cx"><h4>A chave de trancar e abrir</h4><p>Deixa outra carteira trancar um segredo que só a sua
+    abre. É feita com matriz e ruído, a partir do Mapa dos 9 Reinos (capítulo 6). É ela que protege as
+    mensagens.</p></div>
+  </div>
+  <p>E a carteira em si é aberta pelas 24 palavras: sem elas, nenhuma das duas chaves existe. Há ainda uma
+  terceira peça no modelo, a tríade de árvores (capítulo 7), que reparte a guarda da carteira em três pontas.</p>
+
   <div class="cx-nota">
-    <p><strong>A ideia central da Capsula.</strong> Em vez de uma conta difícil, como multiplicar números enormes,
+    <p><strong>A ideia central da assinatura.</strong> Em vez de uma conta difícil, como multiplicar números enormes,
     a prova é feita só com mistura: você mostra pedaços de números secretos, e quem confere termina de misturar e
     tem de chegar exatamente na sua chave pública.</p>
   </div>
@@ -133,7 +150,7 @@
   <div class="cx-cap">Capítulo 2</div>
   <h2>A criação da chave em 10 passos</h2>
   <p class="cx-abre-cap">Cada passo diz o que entra, qual é a conta, o que sai e se o resultado é secreto ou público.
-  As contas são as do documento de formato do projeto.</p>
+  As contas completas, byte a byte, estão na <a href="tecnica.html">página técnica</a>.</p>
 
   <div class="cx-passo"><b>1</b><div><h4>As 24 palavras <span class="cx-marca seg">secreto</span></h4>
     <p>O aparelho sorteia 256 bits. Acrescenta 8 bits de conferência e escreve os 264 bits como 24 palavras de
@@ -146,8 +163,8 @@
 
   <div class="cx-passo"><b>3</b><div><h4>A semente da assinatura <span class="cx-marca seg">secreto</span></h4>
     <code class="cx-conta">semente = SHA-256("capsula_auth_v1:" + seed)   → 32 bytes</code>
-    <p>O rótulo separa as funções. Da mesma seed saem outras chaves para outras coisas, e conhecer uma não
-    revela a outra.</p></div></div>
+    <p>O rótulo separa as funções. Da mesma seed sai também a semente da chave de trancar, com outro rótulo
+    (<span class="mono">"capsula_tranca_v1:"</span>, capítulo 6), e conhecer uma não revela a outra.</p></div></div>
 
   <div class="cx-passo"><b>4</b><div><h4>O ident <span class="cx-marca pub">público</span></h4>
     <code class="cx-conta">ident = SHAKE-256("id" | semente)   → 32 bytes</code>
@@ -185,7 +202,7 @@
 
   <div class="cx-passo"><b>10</b><div><h4>O endereço <span class="cx-marca pub">público</span></h4>
     <code class="cx-conta">endereço = "CAPS" + 40 primeiros caracteres de SHA-256("capsula_endereco_v3:" + pública)</code>
-    <p>É o que você passa para receber moedas.</p></div></div>
+    <p>É o que você passa para receber moedas. Na carteira da rede a chave pública é o centro da tríade, do <a href="#c7">capítulo 7</a>: a conta do endereço é esta mesma, aplicada ao centro.</p></div></div>
 
   <div class="cx-nota res">
     <p><strong>Quanto trabalho é isso.</strong> Criar a chave pede cerca de 16 mil misturas (16 folhas, 67 correntes
@@ -277,7 +294,8 @@
 <section id="c4">
   <div class="cx-cap">Capítulo 4</div>
   <h2>O que muda e o que nunca muda</h2>
-  <p class="cx-abre-cap">A carteira tem uma parte fixa, que é a sua identidade, e uma parte que é diferente em cada assinatura.</p>
+  <p class="cx-abre-cap">A carteira tem uma parte fixa, que é a sua identidade, uma parte que é diferente em cada
+  assinatura, e uma que troca sozinha a cada semana.</p>
 
   <h3>Dentro de uma mesma carteira</h3>
   <div class="cx-tabela"><table>
@@ -290,6 +308,7 @@
       <tr><td>O lugar usado (árvore e folha)</td><td>A cada mensagem</td><td>É escolhido por R e pela mensagem entre 2 elevado a 68 lugares.</td></tr>
       <tr><td>Os segredos mostrados</td><td>A cada mensagem</td><td>Cada assinatura revela pedaços diferentes.</td></tr>
       <tr><td>Um contador</td><td>Não existe</td><td>Nada é guardado entre uma assinatura e outra.</td></tr>
+      <tr><td>A matriz da chave de trancar</td><td>A cada 7 dias</td><td>Sai da semente de trancar e do número da semana. As palavras não mudam.</td></tr>
     </tbody>
   </table></div>
   <p>Assinar a mesma mensagem duas vezes dá exatamente a mesma assinatura. Isso é proposital: não entrega nada
@@ -389,8 +408,9 @@
 
 <section id="c6">
   <div class="cx-cap">Capítulo 6</div>
-  <h2>Por que é diferente do ML-KEM</h2>
-  <p class="cx-abre-cap">A diferença começa antes da matemática: as duas coisas fazem trabalhos diferentes.</p>
+  <h2>Trancar e abrir, e a diferença para o ML-KEM</h2>
+  <p class="cx-abre-cap">A carteira tem uma chave para cada trabalho. Assinar e trancar são coisas diferentes, e
+  a diferença para o ML-KEM começa aí, antes da matemática.</p>
 
   <h3>Trancar e abrir não é assinar</h3>
   <div class="cx-duas">
@@ -458,6 +478,33 @@
   hipótese da conta. É o mesmo caminho de um candidato conhecido, o FrodoKEM. Não dá para afirmar
   que é mais forte que o ML-KEM.</p>
 
+  <h3>Como a carteira tranca e abre uma mensagem</h3>
+  <p>É o que acontece hoje na rede de teste, toda vez que uma carteira escreve para outra.</p>
+
+  <div class="cx-passo"><b>1</b><div><h4>A sua carteira publica um cartão <span class="cx-marca pub">público</span></h4>
+    <code class="cx-conta">semente de trancar = SHA-256("capsula_tranca_v1:" + seed)          → 32 bytes
+semente da semana  = SHAKE-256("epoca" | semente de trancar | semana)   → 32 bytes</code>
+    <p>Da semente da semana saem a matriz secreta e a chave pública de trancar, de 10.240 bytes. A carteira
+    publica essa chave num cartão assinado com a chave de assinar, para qualquer um conferir que ela é do dono
+    do endereço.</p></div></div>
+
+  <div class="cx-passo"><b>2</b><div><h4>Quem escreve tranca</h4>
+    <p>A outra carteira confere o cartão, sorteia 16 bytes e, com a sua chave pública, monta um pacote de 10.368
+    bytes. Só quem tem a sua matriz secreta tira desse pacote o mesmo segredo.</p></div></div>
+
+  <div class="cx-passo"><b>3</b><div><h4>O segredo cifra o texto</h4>
+    <p>Do segredo sai a chave que cifra a mensagem com AES-256-GCM. Quem escreve assina o conjunto com a chave
+    de assinar, para você saber de quem veio.</p></div></div>
+
+  <div class="cx-passo"><b>4</b><div><h4>A sua carteira abre <span class="cx-marca seg">secreto</span></h4>
+    <p>Com as 24 palavras, a sua carteira refaz a matriz daquela semana, abre o pacote, chega ao mesmo segredo e
+    lê o texto. O nó só guarda a mensagem fechada, e apaga depois de lida.</p></div></div>
+
+  <div class="cx-nota limite">
+    <p><strong>O limite da troca semanal.</strong> A matriz muda a cada 7 dias, mas todas saem das mesmas 24
+    palavras. Se as palavras vazarem, mensagens antigas que alguém guardou podem ser abertas.</p>
+  </div>
+
   <div class="cx-nota">
     <p><strong>Em uma frase.</strong> O ML-KEM tranca segredos com reticulados e é um padrão revisado. A chave da
     moeda Capsula assina só com mistura, segue o desenho do SLH-DSA com formato próprio, e ainda é um
@@ -465,54 +512,76 @@
   </div>
 </section>
 
-
 <section id="c7">
   <div class="cx-cap">Capítulo 7</div>
-  <h2>A tríade: três pontas e um centro</h2>
-  <p class="cx-abre-cap">Uma carteira guardada em três partes, em que duas bastam para assinar. Existe como protótipo fora da rede. A rede ainda não aceita tríade.</p>
+  <h2>A tríade: três pontas, três árvores e um centro</h2>
+  <p class="cx-abre-cap">É a peça de guardar do modelo. Cada ramo do triângulo é uma árvore inteira, e as três se
+  encontram num ponto só. Na rede, é do centro dela que sai o endereço de cada carteira.</p>
 
-  <figure class="cx-fig"><div class="cx-fig-rola"><svg viewBox="0 0 640 336" role="img" aria-label="Triângulo: uma ponta secreta em cada canto, uma árvore em cada lado, e as três se encontram no centro público." xmlns="http://www.w3.org/2000/svg"><defs><marker id="ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9FB0D0"/></marker></defs><path d="M320 46 L130 300 L510 300 Z" fill="none" stroke="#FFB86B" stroke-width="1.6"/><line x1="225" y1="173" x2="320" y2="216" stroke="#8CE8FF" stroke-width="1.8"/><line x1="415" y1="173" x2="320" y2="216" stroke="#8CE8FF" stroke-width="1.8"/><line x1="320" y1="300" x2="320" y2="216" stroke="#8CE8FF" stroke-width="1.8"/><rect x="180" y="158" width="90" height="28" rx="6" fill="rgba(90,139,255,0.16)" stroke="#8CB4FF" stroke-width="1.4"/><text x="225.0" y="176.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8CB4FF">lado 1 + 2</text><rect x="370" y="158" width="90" height="28" rx="6" fill="rgba(90,139,255,0.16)" stroke="#8CB4FF" stroke-width="1.4"/><text x="415.0" y="176.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8CB4FF">lado 1 + 3</text><rect x="275" y="286" width="90" height="28" rx="6" fill="rgba(90,139,255,0.16)" stroke="#8CB4FF" stroke-width="1.4"/><text x="320.0" y="304.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8CB4FF">lado 2 + 3</text><circle cx="320" cy="216" r="28" fill="rgba(140,232,255,0.12)" stroke="#8CE8FF" stroke-width="1.8"/><text x="320" y="215" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8CE8FF">centro</text><text x="320" y="228" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="400" fill="#8CE8FF">público</text><rect x="272" y="22" width="96" height="34" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="320.0" y="43.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#FFB86B">ponta 1</text><rect x="82" y="292" width="96" height="34" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="130.0" y="313.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#FFB86B">ponta 2</text><rect x="462" y="292" width="96" height="34" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="510.0" y="313.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#FFB86B">ponta 3</text></svg></div><figcaption>Figura 5. Tríade com as árvores nos lados. Cada lado junta duas pontas. O centro é a mistura das três.</figcaption></figure>
+  <figure class="cx-fig"><div class="cx-fig-rola"><svg viewBox="0 0 640 384" role="img" aria-label="Dois triângulos. No primeiro, de cada ponta secreta nasce uma árvore inteira e os três topos se encontram no centro. No segundo, as árvores nascem dos lados, cada uma juntando duas pontas." xmlns="http://www.w3.org/2000/svg"><defs><marker id="ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9FB0D0"/></marker></defs><text x="160" y="26" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#F0F4FF">Árvores nas pontas</text><path d="M160 72 L44 296 L276 296 Z" fill="none" stroke="#FFB86B" stroke-width="1.4" stroke-opacity="0.75"/><line x1="160.0" y1="168.0" x2="160" y2="221" stroke="#8CE8FF" stroke-width="1.6"/><line x1="176.5" y1="106.0" x2="171.0" y2="137.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="165.5" y1="106.0" x2="171.0" y2="137.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="154.5" y1="106.0" x2="149.0" y2="137.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="143.5" y1="106.0" x2="149.0" y2="137.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="171.0" y1="137.0" x2="160.0" y2="168.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="149.0" y1="137.0" x2="160.0" y2="168.0" stroke="#3A4D78" stroke-width="1.2"/><circle cx="176.5" cy="106.0" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="165.5" cy="106.0" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="154.5" cy="106.0" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="143.5" cy="106.0" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="171.0" cy="137.0" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="149.0" cy="137.0" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="160.0" cy="168.0" r="5.4" fill="#0f2a3d" stroke="#8CE8FF" stroke-width="1.5"/><line x1="122.9" y1="245.0" x2="160" y2="221" stroke="#8CE8FF" stroke-width="1.6"/><line x1="68.6" y1="260.4" x2="94.3" y2="250.4" stroke="#3A4D78" stroke-width="1.2"/><line x1="74.6" y1="269.7" x2="94.3" y2="250.4" stroke="#3A4D78" stroke-width="1.2"/><line x1="80.6" y1="278.9" x2="106.2" y2="268.9" stroke="#3A4D78" stroke-width="1.2"/><line x1="86.5" y1="288.1" x2="106.2" y2="268.9" stroke="#3A4D78" stroke-width="1.2"/><line x1="94.3" y1="250.4" x2="122.9" y2="245.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="106.2" y1="268.9" x2="122.9" y2="245.0" stroke="#3A4D78" stroke-width="1.2"/><circle cx="68.6" cy="260.4" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="74.6" cy="269.7" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="80.6" cy="278.9" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="86.5" cy="288.1" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="94.3" cy="250.4" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="106.2" cy="268.9" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="122.9" cy="245.0" r="5.4" fill="#0f2a3d" stroke="#8CE8FF" stroke-width="1.5"/><line x1="197.1" y1="245.0" x2="160" y2="221" stroke="#8CE8FF" stroke-width="1.6"/><line x1="233.5" y1="288.1" x2="213.8" y2="268.9" stroke="#3A4D78" stroke-width="1.2"/><line x1="239.4" y1="278.9" x2="213.8" y2="268.9" stroke="#3A4D78" stroke-width="1.2"/><line x1="245.4" y1="269.7" x2="225.7" y2="250.4" stroke="#3A4D78" stroke-width="1.2"/><line x1="251.4" y1="260.4" x2="225.7" y2="250.4" stroke="#3A4D78" stroke-width="1.2"/><line x1="213.8" y1="268.9" x2="197.1" y2="245.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="225.7" y1="250.4" x2="197.1" y2="245.0" stroke="#3A4D78" stroke-width="1.2"/><circle cx="233.5" cy="288.1" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="239.4" cy="278.9" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="245.4" cy="269.7" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="251.4" cy="260.4" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="213.8" cy="268.9" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="225.7" cy="250.4" r="4.2" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="197.1" cy="245.0" r="5.4" fill="#0f2a3d" stroke="#8CE8FF" stroke-width="1.5"/><circle cx="160" cy="221" r="21" fill="#0d1630" stroke="#8CE8FF" stroke-width="1.8"/><text x="160" y="224.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#8CE8FF">centro</text><rect x="124" y="44" width="72" height="24" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="160.0" y="60.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#FFB86B">ponta 1</text><rect x="14" y="302" width="66" height="24" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="47.0" y="318.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#FFB86B">ponta 2</text><rect x="240" y="302" width="66" height="24" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="273.0" y="318.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#FFB86B">ponta 3</text><text x="160" y="352" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="400" fill="#9FB0D0">uma árvore inteira por ponta: as três assinam</text><text x="480" y="26" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#F0F4FF">Árvores nos lados</text><path d="M480 72 L364 296 L596 296 Z" fill="none" stroke="#FFB86B" stroke-width="1.4" stroke-opacity="0.75"/><line x1="451.5" y1="202.8" x2="480" y2="221" stroke="#8CE8FF" stroke-width="1.6"/><line x1="435.1" y1="172.8" x2="444.8" y2="185.5" stroke="#3A4D78" stroke-width="1.2"/><line x1="429.2" y1="182.1" x2="444.8" y2="185.5" stroke="#3A4D78" stroke-width="1.2"/><line x1="423.3" y1="191.3" x2="432.9" y2="204.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="417.3" y1="200.6" x2="432.9" y2="204.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="444.8" y1="185.5" x2="451.5" y2="202.8" stroke="#3A4D78" stroke-width="1.2"/><line x1="432.9" y1="204.0" x2="451.5" y2="202.8" stroke="#3A4D78" stroke-width="1.2"/><circle cx="435.1" cy="172.8" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="429.2" cy="182.1" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="423.3" cy="191.3" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="417.3" cy="200.6" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="444.8" cy="185.5" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="432.9" cy="204.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="451.5" cy="202.8" r="4.8" fill="#0f2a3d" stroke="#8CE8FF" stroke-width="1.5"/><line x1="508.5" y1="202.8" x2="480" y2="221" stroke="#8CE8FF" stroke-width="1.6"/><line x1="542.7" y1="200.6" x2="527.1" y2="204.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="536.7" y1="191.3" x2="527.1" y2="204.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="530.8" y1="182.1" x2="515.2" y2="185.5" stroke="#3A4D78" stroke-width="1.2"/><line x1="524.9" y1="172.8" x2="515.2" y2="185.5" stroke="#3A4D78" stroke-width="1.2"/><line x1="527.1" y1="204.0" x2="508.5" y2="202.8" stroke="#3A4D78" stroke-width="1.2"/><line x1="515.2" y1="185.5" x2="508.5" y2="202.8" stroke="#3A4D78" stroke-width="1.2"/><circle cx="542.7" cy="200.6" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="536.7" cy="191.3" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="530.8" cy="182.1" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="524.9" cy="172.8" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="527.1" cy="204.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="515.2" cy="185.5" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="508.5" cy="202.8" r="4.8" fill="#0f2a3d" stroke="#8CE8FF" stroke-width="1.5"/><line x1="480.0" y1="257.0" x2="480" y2="221" stroke="#8CE8FF" stroke-width="1.6"/><line x1="463.5" y1="291.0" x2="469.0" y2="274.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="474.5" y1="291.0" x2="469.0" y2="274.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="485.5" y1="291.0" x2="491.0" y2="274.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="496.5" y1="291.0" x2="491.0" y2="274.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="469.0" y1="274.0" x2="480.0" y2="257.0" stroke="#3A4D78" stroke-width="1.2"/><line x1="491.0" y1="274.0" x2="480.0" y2="257.0" stroke="#3A4D78" stroke-width="1.2"/><circle cx="463.5" cy="291.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="474.5" cy="291.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="485.5" cy="291.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="496.5" cy="291.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="469.0" cy="274.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="491.0" cy="274.0" r="3.6" fill="#101c3d" stroke="#8CB4FF" stroke-width="1.2"/><circle cx="480.0" cy="257.0" r="4.8" fill="#0f2a3d" stroke="#8CE8FF" stroke-width="1.5"/><circle cx="480" cy="221" r="17" fill="#0d1630" stroke="#8CE8FF" stroke-width="1.8"/><text x="480" y="224.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="9" font-weight="600" fill="#8CE8FF">centro</text><rect x="444" y="44" width="72" height="24" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="480.0" y="60.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#FFB86B">ponta 1</text><rect x="334" y="302" width="66" height="24" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="367.0" y="318.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#FFB86B">ponta 2</text><rect x="560" y="302" width="66" height="24" rx="6" fill="rgba(255,184,107,0.12)" stroke="#FFB86B" stroke-width="1.4"/><text x="593.0" y="318.0" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#FFB86B">ponta 3</text><text x="480" y="352" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="400" fill="#9FB0D0">uma árvore inteira por lado: duas pontas bastam</text><line x1="320" y1="44" x2="320" y2="336" stroke="#3A4D78" stroke-width="1" stroke-dasharray="3 5"/><circle cx="250" cy="370" r="4.2" fill="rgba(90,139,255,0.16)" stroke="#8CB4FF" stroke-width="1.2"/><text x="260" y="374" text-anchor="start" font-family="Inter, sans-serif" font-size="10" font-weight="400" fill="#9FB0D0">folhas e pais</text><circle cx="352" cy="370" r="5.4" fill="rgba(140,232,255,0.12)" stroke="#8CE8FF" stroke-width="1.5"/><text x="363" y="374" text-anchor="start" font-family="Inter, sans-serif" font-size="10" font-weight="400" fill="#9FB0D0">topo de cada árvore</text></svg></div><figcaption>Figura 5. A tríade de árvores. Cada ramo do triângulo é uma árvore de assinatura completa. Os três topos se encontram no centro, que é público.</figcaption></figure>
 
-  <h3>Como funciona</h3>
-  <ul>
-    <li>Você guarda <strong>três pontas</strong> secretas em lugares diferentes. As 24 palavras servem: três grupos de 8.</li>
-    <li>Cada <strong>lado</strong> do triângulo junta duas pontas, e dessa dupla nasce uma chave de assinatura
-    igual à do capítulo 2.</li>
-    <li>O <strong>centro</strong> é a mistura das marcas dos três lados. Ele faz o papel da chave pública, e dele
-    sai o endereço.</li>
-    <li>Para assinar bastam <strong>quaisquer duas pontas</strong>, mais a ficha pública da tríade, que é um texto
-    que não abre nada.</li>
-  </ul>
+  <h3>Uma árvore inteira em cada ramo</h3>
+  <p>A tríade não é uma árvore dividida em três pedaços. São <strong>três árvores inteiras</strong>. Cada uma é a
+  chave de assinatura dos capítulos 2 e 3, com os seus 17 andares, as suas correntes e a sua floresta, nascida de
+  uma semente própria.</p>
 
+  <div class="cx-passo"><b>1</b><div><h4>As três pontas <span class="cx-marca seg">secreto</span></h4>
+    <p>Você guarda três pontas secretas em lugares diferentes. As 24 palavras servem: três grupos de 8.</p></div></div>
+
+  <div class="cx-passo"><b>2</b><div><h4>A semente de cada ramo <span class="cx-marca seg">secreto</span></h4>
+    <code class="cx-conta">árvores nas pontas:  semente = SHAKE-256("triade-so"   | ident | ramo | ponta)
+árvores nos lados:   semente = SHAKE-256("triade-lado" | ident | ramo
+                                         | ponta A | ponta B)</code>
+    <p>Cada ramo tem a sua semente de 32 bytes. Antes de entrar na conta, cada ponta é misturada com o ident da
+    tríade e com a frase secreta, se houver.</p></div></div>
+
+  <div class="cx-passo"><b>3</b><div><h4>A árvore de cada ramo <span class="cx-marca pub">público</span></h4>
+    <p>De cada semente nasce uma chave de assinatura completa, pelos 10 passos do capítulo 2: segredos, correntes,
+    folhas, pais e topo. São três chaves públicas, uma por ramo.</p>
+    <code class="cx-conta">marca do ramo = SHAKE-256("triade-ramo" | ident | ramo | chave pública da árvore)</code></div></div>
+
+  <div class="cx-passo"><b>4</b><div><h4>O centro <span class="cx-marca pub">público</span></h4>
+    <code class="cx-conta">centro = SHAKE-256("triade-centro" | modo | nível | tem frase | ident
+                    | marca 1 | marca 2 | marca 3)</code>
+    <p>As três marcas se misturam num número só, de 32 bytes. Ele faz o papel da chave pública da carteira, e
+    dele sai o endereço <span class="mono">CAPS…</span> pela mesma conta do capítulo 2.</p></div></div>
+
+  <h3>Duas formas de plantar as árvores</h3>
   <div class="cx-tabela"><table>
-    <thead><tr><th style="width:30%"></th><th>Árvores nos lados</th><th>Árvores nas pontas</th></tr></thead>
+    <thead><tr><th style="width:30%"></th><th>Árvores nas pontas</th><th>Árvores nos lados</th></tr></thead>
     <tbody>
-      <tr><td>Pontas para assinar</td><td>Quaisquer duas</td><td>As três</td></tr>
-      <tr><td>Perdeu uma ponta</td><td>Continua assinando</td><td>Perdeu a carteira</td></tr>
+      <tr><td>De onde nasce cada árvore</td><td>De uma ponta só</td><td>De um lado: duas pontas juntas</td></tr>
+      <tr><td>Pontas para assinar</td><td>As três</td><td>Quaisquer duas</td></tr>
+      <tr><td>Árvores que assinam</td><td>As três, cada uma com a sua assinatura</td><td>Uma, a do lado que as duas pontas formam</td></tr>
+      <tr><td>Perdeu uma ponta</td><td>Perdeu a carteira</td><td>Continua assinando</td></tr>
       <tr><td>Alguém achou uma ponta</td><td>Não assina</td><td>Não assina</td></tr>
-      <tr><td>Alguém achou duas pontas</td><td>Assina, salvo se houver frase secreta</td><td>Não assina</td></tr>
-      <tr><td>Tamanho da assinatura</td><td>50.057 bytes</td><td>149.907 bytes</td></tr>
+      <tr><td>Alguém achou duas pontas</td><td>Não assina</td><td>Assina, salvo se houver frase secreta</td></tr>
+      <tr><td>Tamanho da assinatura</td><td>149.907 bytes</td><td>50.057 bytes</td></tr>
     </tbody>
   </table></div>
+  <p>Na carteira da rede as três pontas saem das 24 palavras, e não há mais nada para guardar. A carteira usa
+  as árvores nos lados e assina com um lado só. Os outros dois lados entram na assinatura como marcas, para
+  qualquer um refazer o centro.</p>
 
-  <h3>O que ela reforça, e o que não</h3>
+  <h3>O que ela é, e o que não é</h3>
   <div class="cx-duas">
-    <div class="cx-cx"><h4>Reforça a guarda</h4><p>Hoje quem acha o papel das 24 palavras leva tudo, e quem perde
-    o papel perde tudo. Com a tríade, um papel sozinho não vale nada e a perda de um não é o fim.</p></div>
-    <div class="cx-cx"><h4>Não reforça a conta</h4><p>A assinatura continua exatamente tão difícil de quebrar quanto
+    <div class="cx-cx"><h4>É a estrutura da carteira</h4><p>O endereço deixa de sair de uma árvore só e passa a sair do
+    centro de três. Tudo nasce das 24 palavras: quem tem as palavras tem a carteira, como antes, e não há papel
+    a mais para guardar.</p></div>
+    <div class="cx-cx"><h4>Não reforça a conta</h4><p>Cada árvore continua exatamente tão difícil de quebrar quanto
     a do capítulo 3. O triângulo não acrescenta força à mistura, e também não tira.</p></div>
   </div>
 
-  <h3>Proteções já postas no protótipo</h3>
+  <h3>Proteções da tríade</h3>
   <ul>
-    <li>O centro entra na mensagem assinada. Uma assinatura feita por um lado não serve em outro triângulo.</li>
-    <li>O centro guarda marcas dos lados, e não as chaves deles. Os lados que você não usou continuam escondidos.</li>
+    <li>O centro entra na mensagem assinada. Uma assinatura feita por um ramo não serve em outro triângulo.</li>
+    <li>O centro guarda as marcas dos ramos, e não as chaves deles. Os ramos que você não usou continuam escondidos.</li>
     <li>O modo, o nível e a existência de frase entram no centro. Não dá para apresentar uma tríade como se fosse outra.</li>
-    <li>Frase secreta opcional, misturada um milhão de vezes para atrasar tentativas. Só protege se for longa.</li>
-    <li>A ficha pública tem conferência de leitura. Um caractere errado é recusado.</li>
+    <li>A carteira da rede não usa frase secreta na tríade. A senha extra do BIP-39, quando existe, já entra nas três pontas.</li>
+    <li>Nada é sorteado: as mesmas 24 palavras dão sempre o mesmo centro e o mesmo endereço.</li>
   </ul>
   <p>Falta fazer: registrar a tríade nas regras da rede, e o fluxo de trocar para uma tríade nova depois de
-  perder uma ponta.</p>
+  perder uma ponta. As contas exatas estão na <a href="tecnica.html#t5">página técnica</a>.</p>
 </section>
 
 
@@ -539,7 +608,7 @@
       <tr><td>Mensagens entre carteiras</td><td>Saíram do X25519 e usam a chave de trancar da Capsula, nível 640, com a matriz trocada a cada 7 dias. Falta o principal: análise de fora do desenho e dos parâmetros.</td></tr>
       <tr><td>Peso na chain</td><td>Cada transferência ocupa cerca de 400 mil bytes hoje. Dá para baixar para perto de 50 mil guardando uma assinatura só, uma vez, em binário.</td></tr>
       <tr><td>Rede</td><td>Um validador só. É rede de teste.</td></tr>
-      <tr><td>Tríade</td><td>Protótipo fora da rede.</td></tr>
+      <tr><td>Tríade</td><td>É a estrutura da carteira. Tem a força da assinatura de baixo, não mais.</td></tr>
       <tr><td>Moedas</td><td>De teste, sem valor.</td></tr>
     </tbody>
   </table></div>
@@ -570,7 +639,7 @@
     <dt>Floresta</dt><dd>As 35 arvorezinhas de 512 segredos que ficam embaixo e aguentam ser usadas mais de uma vez.</dd>
     <dt>Topo</dt><dd>O número no alto de uma árvore. O topo do andar de cima vira a chave pública.</dd>
     <dt>Nível</dt><dd>Os cinco números que definem os tamanhos: rápida, média ou forte.</dd>
-    <dt>Tríade</dt><dd>Três pontas secretas e um centro público. Protótipo.</dd>
+    <dt>Tríade</dt><dd>Três pontas secretas, saídas das 24 palavras, e um centro público, de onde sai o endereço.</dd>
     <dt>ML-KEM, ML-DSA, SLH-DSA</dt><dd>Os padrões do NIST de 2024: trancar e abrir com reticulados, assinar com reticulados, assinar com mistura.</dd>
   </dl>
 
@@ -591,9 +660,11 @@
 
   <footer class="cx-rodape">
     <div class="cx-dentro">
-      <span>Capsula · versão beta, na rede de teste</span>
+      <span>Capsula · modelo de criptografia · versão beta, na rede de teste</span>
       <nav aria-label="Rodapé">
         <a href="./">Início</a>
+        <a href="carteira.html">Como a carteira funciona</a>
+        <a href="tecnica.html">Página técnica</a>
         <a href="./#painel/explorer">Blocos</a>
         <a href="./#no">Ser um nó</a>
         <a href="https://cedu360.github.io/capsula-key/" target="_blank" rel="noopener">Página do estudo no GitHub</a>

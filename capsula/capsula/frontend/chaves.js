@@ -474,7 +474,7 @@
 
   function conferirAssinatura(chavePublicaHex, dados, assinaturaHex) {
     return Promise.resolve().then(function () {
-      return conferirCapsula(deHex(chavePublicaHex), dados, deHex(assinaturaHex));
+      return conferirDono(deHex(chavePublicaHex), dados, deHex(assinaturaHex));
     }).catch(function () { return false; });
   }
 
@@ -726,30 +726,150 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Tríade de árvores: três pontas de um triângulo, uma árvore em cada lado e o
+  // centro como número público. Mesma conta, byte a byte, de crypto/triade.py;
+  // formato em capsula/TRIADE.md. A carteira usa o modo "lados".
+  // ESTUDO: é a estrutura da carteira; não deixa a assinatura de baixo mais forte.
+  // ---------------------------------------------------------------------------
+
+  var TR_VERSAO = 1, TR_PONTAS = 1, TR_LADOS = 2, TR_PARES = [[0, 1], [1, 2], [2, 0]], TR_SEM_RAMO = 0xff, TR_N = 32;
+
+  function TM(rotulo, partes, n) { return shake256(juntar.apply(null, [rot(rotulo)].concat(partes)), undefined, n || TR_N); }
+  function medido(d) { return juntar(be32(d.length), d); }
+  function trSegredo(ident, v, ponta) { return TM("triade-ponta", [ident, [v], medido(ponta), new Uint8Array(TR_N)]); }
+  function trSementeDoLado(ident, r, k) { return TM("triade-lado", [ident, [r], k[TR_PARES[r][0]], k[TR_PARES[r][1]]]); }
+  function trCompromisso(ident, r, pub) { return TM("triade-ramo", [ident, [r], pub]); }
+  function trCentro(modo, nivel, temFrase, ident, c) {
+    return TM("triade-centro", [[modo], nivel.cabecalho, [temFrase], ident, c[0], c[1], c[2]]);
+  }
+  function trMensagem(modo, ramo, ident, centro, dados) {
+    return juntar(rot("triade-msg"), [TR_VERSAO, modo, ramo], ident, centro, dados);
+  }
+
+  // Das 24 palavras às três pontas (ver "Das 24 palavras às três pontas" em TRIADE.md)
+  function trPontasDaBase(base) { return [0, 1, 2].map(function (v) { return TM("triade-origem", [base, [v]]); }); }
+  function trIdentDasPontas(pontas) { return TM("triade-ident", pontas.map(medido)); }
+
+  // A tríade inteira: a parte pública (ident, marcas e centro) e a chave de cada lado.
+  function triadeCompleta(pontas) {
+    if (pontas.length !== 3 || new Set(pontas.map(hex)).size !== 3) throw new Error("São três pontas diferentes.");
+    var ident = trIdentDasPontas(pontas);
+    var k = pontas.map(function (p, v) { return trSegredo(ident, v, p); });
+    var chaves = [0, 1, 2].map(function (r) { return chaveAberta(trSementeDoLado(ident, r, k)); });
+    var c = chaves.map(function (ch, r) { return trCompromisso(ident, r, ch.publica); });
+    var f = { modo: TR_LADOS, nivel: NIVEL_PADRAO, ident: ident, c: c };
+    f.centro = trCentro(TR_LADOS, NIVEL_PADRAO, 0, ident, c);
+    return { ficha: f, chaves: chaves };
+  }
+
+  // Quem assina por um lado: no campo da chave vai o centro; a assinatura leva o que
+  // falta para qualquer um refazer o centro (ident, chave do lado e as marcas dos outros dois).
+  function assinanteDoLado(f, r, chave) {
+    var outros = [0, 1, 2].filter(function (x) { return x !== r; }).map(function (x) { return f.c[x]; });
+    return {
+      publica: f.centro,
+      assinar: function (dados) {
+        return chave.assinarAosPoucos(trMensagem(TR_LADOS, r, f.ident, f.centro, dados)).then(function (s) {
+          return juntar([TR_VERSAO, TR_LADOS, r, 0], f.ident, chave.publica, outros[0], outros[1], s);
+        });
+      },
+    };
+  }
+
+  function conferirTriade(centro, dados, s) {
+    try {
+      if (centro.length !== TR_N || s.length < 4 + 4 * TR_N + 5) return false;
+      var modo = s[1], ramo = s[2], temFrase = s[3];
+      if (s[0] !== TR_VERSAO || (temFrase !== 0 && temFrase !== 1)) return false;
+      var ident = s.slice(4, 4 + TR_N), resto = s.slice(4 + TR_N), nivel, c, sig;
+      if (modo === TR_LADOS) {
+        if (ramo !== 0 && ramo !== 1 && ramo !== 2) return false;
+        var pub = resto.slice(0, TR_N);
+        sig = resto.slice(3 * TR_N);
+        nivel = nivelDoCabecalho(sig);
+        if (!nivel || sig.length !== nivel.tamanho) return false;
+        c = [resto.slice(TR_N, 2 * TR_N), resto.slice(2 * TR_N, 3 * TR_N)];
+        c.splice(ramo, 0, trCompromisso(ident, ramo, pub));
+        if (hex(trCentro(modo, nivel, temFrase, ident, c)) !== hex(centro)) return false;
+        return conferirCapsula(pub, trMensagem(TR_LADOS, ramo, ident, centro, dados), sig);
+      }
+      if (modo === TR_PONTAS) {
+        if (ramo !== TR_SEM_RAMO) return false;
+        var pubs = [0, 1, 2].map(function (r) { return resto.slice(r * TR_N, (r + 1) * TR_N); });
+        sig = resto.slice(3 * TR_N);
+        nivel = nivelDoCabecalho(sig);
+        if (!nivel || sig.length !== 3 * nivel.tamanho) return false;
+        c = pubs.map(function (p, r) { return trCompromisso(ident, r, p); });
+        if (hex(trCentro(modo, nivel, temFrase, ident, c)) !== hex(centro)) return false;
+        var t = nivel.tamanho;
+        return [0, 1, 2].every(function (r) {
+          return conferirCapsula(pubs[r], trMensagem(TR_PONTAS, r, ident, centro, dados), sig.slice(r * t, (r + 1) * t));
+        });
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+
+  // Assinatura de dono de endereço: comum ou de tríade, separadas pelo primeiro byte
+  // (igual a crypto/assinatura_dono.py).
+  function conferirDono(chave, dados, assinatura) {
+    return assinatura.length > 0 && assinatura[0] === TR_VERSAO
+      ? conferirTriade(chave, dados, assinatura) : conferirCapsula(chave, dados, assinatura);
+  }
+
+  // ---------------------------------------------------------------------------
   // Carteira aberta
   // ---------------------------------------------------------------------------
 
-  function abrir(frase, senhaExtra) {
+  function seedValidada(frase, senhaExtra) {
     return validar(frase).then(function (ok) {
       if (!ok) throw new Error("Seed inválida: confira as palavras (a última palavra tem um código de conferência).");
       return seedDe(frase, senhaExtra);
-    }).then(function (seed) {
-      var authSeed = sha256(juntar("capsula_auth_v1:", seed));
-      var chatSeed = sha256(juntar("capsula_tranca_v1:", seed));
-      return Promise.all([authSeed, chatSeed]);
+    });
+  }
+
+  function chaveAberta(semente) {
+    var h = hex(semente);
+    if (!CHAVES_ABERTAS[h]) CHAVES_ABERTAS[h] = new ChaveCapsula(semente);
+    return CHAVES_ABERTAS[h];
+  }
+
+  // A carteira comum: uma árvore só, nascida direto das 24 palavras. É o endereço
+  // das carteiras criadas antes da tríade; continua aceito pela rede.
+  function abrirComum(frase, senhaExtra) {
+    return seedValidada(frase, senhaExtra).then(function (seed) {
+      return Promise.all([sha256(juntar("capsula_auth_v1:", seed)), sha256(juntar("capsula_tranca_v1:", seed))]);
     }).then(function (sementes) {
-      var h = hex(sementes[0]);
-      if (!CHAVES_ABERTAS[h]) CHAVES_ABERTAS[h] = new ChaveCapsula(sementes[0]);
-      var chave = CHAVES_ABERTAS[h];
-      return [{ publica: chave.publica, chave: chave }, sementes[1]];
-    }).then(function (pares) {
-      var assinante = pares[0], sementeDoChat = pares[1];
+      var chave = chaveAberta(sementes[0]);
+      return montarCarteira({ publica: chave.publica, assinar: function (b) { return chave.assinarAosPoucos(b); } },
+                            sementes[1], { tipo: "comum" });
+    });
+  }
+
+  // A carteira em tríade: das 24 palavras saem as três pontas, das pontas os três
+  // lados (uma árvore em cada), e dos lados o centro, que é a chave pública e dá o
+  // endereço. Assina com o lado 0 (pontas 1 e 2); os outros dois entram como marcas.
+  function triadeDaSeed(seed) {
+    return sha256(juntar("capsula_triade_v1:", seed)).then(function (base) {
+      var t = triadeCompleta(trPontasDaBase(base));
+      return assinanteDoLado(t.ficha, 0, t.chaves[0]);
+    });
+  }
+  function abrirTriade(frase, senhaExtra) {
+    return seedValidada(frase, senhaExtra).then(function (seed) {
+      return Promise.all([triadeDaSeed(seed), sha256(juntar("capsula_tranca_v1:", seed))]);
+    }).then(function (r) { return montarCarteira(r[0], r[1], { tipo: "triade" }); });
+  }
+
+  // `assinante` = { publica: 32 bytes que vão no campo da chave, assinar(bytes) -> Promise<assinatura> }
+  function montarCarteira(assinante, sementeDoChat, extra) {
       return enderecoDe(assinante.publica).then(function (id) {
         var chavePublica = hex(assinante.publica);
 
         // A matriz de cada época sai da semente na hora; guarda só as últimas usadas.
         var chavesDeEpoca = {};
         function chaveDaEpoca(t) {
+          if (!sementeDoChat) throw new Error("As mensagens desta carteira abrem só com as 24 palavras mestras.");
           if (!chavesDeEpoca[t]) {
             if (Object.keys(chavesDeEpoca).length >= 8) chavesDeEpoca = {};
             chavesDeEpoca[t] = trancaDaSemente(sementeDaEpoca(sementeDoChat, t));
@@ -759,7 +879,7 @@
 
         // Assinatura sem contador: nada para guardar entre uma e outra. Leva 1 a 2
         // segundos; por isso é feita aos poucos, sem travar a tela.
-        function assinarBytes(bytes) { return assinante.chave.assinarAosPoucos(bytes); }
+        function assinarBytes(bytes) { return assinante.assinar(bytes); }
         function assinar(bytes) { return assinarBytes(bytes).then(hex); }
 
         var carteira = {
@@ -874,9 +994,9 @@
               });
           },
         };
+        Object.keys(extra || {}).forEach(function (k) { carteira[k] = extra[k]; });
         return Object.freeze(carteira);
       });
-    });
   }
 
   // fetch com a requisição assinada. Assina os BYTES que vão de fato no corpo,
@@ -919,7 +1039,10 @@
   }
 
   raiz.CapsulaChaves = Object.freeze({
-    validar: validar, gerar: gerar, abrir: abrir, fetchAssinado: fetchAssinado,
+    validar: validar, gerar: gerar, fetchAssinado: fetchAssinado,
+    // abrir = a carteira em tríade (o endereço sai do centro). abrirComum = a carteira de
+    // antes da tríade, com as mesmas palavras: serve para trazer o saldo do endereço antigo.
+    abrir: abrirTriade, abrirComum: abrirComum,
     cartaoValido: cartaoValido, remetenteValido: remetenteValido, paraMicro: paraMicro,
     epocaAtual: epocaAtual,
     assinaturaDocumentoValida: assinaturaDocumentoValida,
@@ -932,6 +1055,6 @@
                 mensagemTx: mensagemTx, shake256: shake256, shakeLongo: shakeLongo, NIVEIS: NIVEIS, NIVEL_PADRAO: NIVEL_PADRAO,
                 tranca: { daSemente: trancaDaSemente, tranca: trancaTranca, abre: trancaAbre, digital: trancaDigital,
                           sementeDaEpoca: sementeDaEpoca, epocaDe: epocaDe, epocaAtual: epocaAtual },
-                ChaveCapsula: ChaveCapsula, conferirCapsula: conferirCapsula },
+                ChaveCapsula: ChaveCapsula, conferirCapsula: conferirCapsula, conferirTriade: conferirTriade, triadeDaSeed: triadeDaSeed },
   });
 })(typeof globalThis !== "undefined" ? globalThis : window);

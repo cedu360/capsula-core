@@ -47,16 +47,9 @@ def fingerprint_from_auth_key(auth_public_key: str) -> str:
 
 
 def verify_challenge_signature(challenge: str, signature_hex: str, auth_public_key: str) -> bool:
-    """Verifica assinatura Ed25519 do desafio."""
-    try:
-        from capsula.crypto.capsula_assinatura import VerifyKey
-
-        VerifyKey(bytes.fromhex(auth_public_key)).verify(
-            challenge.encode("utf-8"), bytes.fromhex(signature_hex)
-        )
-        return True
-    except Exception:
-        return False
+    """Assinatura do desafio: carteira comum ou tríade (crypto/assinatura_dono.py)."""
+    from capsula.crypto.assinatura_dono import conferir_dono_hex
+    return conferir_dono_hex(auth_public_key, challenge.encode("utf-8"), signature_hex)
 
 
 class ChallengeStore:

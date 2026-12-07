@@ -81,12 +81,18 @@ def id_evento(ev: dict) -> str:
 
 
 def _confere(chave_hex: str, dados: bytes, assinatura_hex: str) -> bool:
-    """A única conferência de assinatura do consenso: assinatura da Capsula."""
+    """Assinatura comum da Capsula (operador)."""
     from capsula.crypto.capsula_assinatura import conferir
     try:
         return conferir(bytes.fromhex(chave_hex), dados, bytes.fromhex(assinatura_hex))
     except (ValueError, TypeError):
         return False
+
+
+def _confere_dono(chave_hex: str, dados: bytes, assinatura_hex: str) -> bool:
+    """Dono de endereço: carteira comum ou tríade (crypto/assinatura_dono.py)."""
+    from capsula.crypto.assinatura_dono import conferir_dono_hex
+    return conferir_dono_hex(chave_hex, dados, assinatura_hex)
 
 
 # ---------------------------------------------------------------------------
@@ -124,7 +130,7 @@ def conferir_prova(prova) -> tuple[Optional[str], str]:
     except ValueError:
         return None, "chave da prova inválida"
     dados = mensagem_requisicao(campos["metodo"], campos["caminho"], campos["ts"], campos["nonce"], campos["corpo_sha256"])
-    if not _confere(campos["chave"], dados, campos["assinatura"]):
+    if not _confere_dono(campos["chave"], dados, campos["assinatura"]):
         return None, "assinatura da prova não confere"
     return endereco, "ok"
 
@@ -143,7 +149,7 @@ def conferir_tx(tx, prova) -> tuple[bool, str]:
         return False, "transação não é desta requisição (nonce diferente)"
     if str(tx.get("chave") or "") != str(prova.get("chave") or ""):
         return False, "transação assinada por outra chave"
-    if not _confere(str(tx.get("chave")), mensagem_tx(de, str(tx["nonce"]), para, valor, token), str(tx.get("assinatura") or "")):
+    if not _confere_dono(str(tx.get("chave")), mensagem_tx(de, str(tx["nonce"]), para, valor, token), str(tx.get("assinatura") or "")):
         return False, "assinatura da transação não confere"
     return True, "ok"
 

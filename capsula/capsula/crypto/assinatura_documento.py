@@ -74,15 +74,16 @@ def conferir(entrada: dict, *, merkle_root: str, file_hash: str, dono_fingerprin
         return {"valida": False, "motivo": "chave pública inválida"}
     if endereco != entrada.get("address") or fingerprint != entrada.get("fingerprint"):
         return {"valida": False, "motivo": "a chave não é do endereço que diz ter assinado"}
+    from capsula.crypto.assinatura_dono import conferir_dono_hex
     try:
-        from capsula.crypto.capsula_assinatura import BadSignatureError
-        from capsula.crypto.capsula_assinatura import VerifyKey
         dados = mensagem(merkle_root=merkle_root, file_hash=file_hash, papel=str(entrada.get("role") or ""),
                          dono_fingerprint=dono_fingerprint, bid=int(bid))
-        VerifyKey(bytes.fromhex(entrada["public_key"])).verify(dados, bytes.fromhex(str(entrada.get("signature") or "")))
+        ok = conferir_dono_hex(entrada["public_key"], dados, str(entrada.get("signature") or ""))
     except ErroDocumento as e:
         return {"valida": False, "motivo": str(e)}
-    except (BadSignatureError, ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError):
+        ok = False
+    if not ok:
         return {"valida": False, "motivo": "assinatura não confere com este documento e este papel"}
     return {"valida": True, "motivo": "ok"}
 

@@ -73,7 +73,7 @@ H_TX = "x-capsula-tx"
 H_METODO = "x-capsula-metodo"
 CABECALHOS = (H_CHAVE, H_TS, H_NONCE, H_ASSINATURA)
 NO_CORPO = "corpo"                      # valor de X-Capsula-Assinatura quando ela vai na frente do corpo
-MAX_ASSINATURA = 128 * 1024             # bytes de UMA assinatura na frente do corpo
+MAX_ASSINATURA = 160 * 1024             # bytes de UMA assinatura (a tríade de 3 árvores tem 149.907)
 METODOS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
 
 
@@ -212,8 +212,7 @@ def verificar(metodo: str, caminho: str, headers, corpo: bytes, *,
     `corpo` é o corpo de verdade. `assinatura` vem em bytes quando viajou na frente
     do corpo; sem ela, vale o hex do cabeçalho.
     """
-    from capsula.crypto.capsula_assinatura import BadSignatureError
-    from capsula.crypto.capsula_assinatura import VerifyKey
+    from capsula.crypto.assinatura_dono import conferir_dono
 
     faltando = [h for h in CABECALHOS if not headers.get(h)]
     if faltando:
@@ -241,9 +240,8 @@ def verificar(metodo: str, caminho: str, headers, corpo: bytes, *,
             "horário da requisição fora da janela de 5 minutos: "
             "confira o relógio do computador")
 
-    try:
-        VerifyKey(chave_b).verify(mensagem(metodo, caminho, ts, nonce, corpo), assinatura_b)
-    except BadSignatureError:
+    # carteira comum ou tríade: a chave é a pública de 32 bytes ou o centro
+    if not conferir_dono(chave_b, mensagem(metodo, caminho, ts, nonce, corpo), assinatura_b):
         raise ErroAssinatura("assinatura inválida")
 
     # só depois de conferida: senão qualquer um "gastaria" nonces alheios

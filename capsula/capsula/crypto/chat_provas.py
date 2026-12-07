@@ -66,13 +66,9 @@ def cifrado_bem_formado(cifrado: dict) -> tuple[bool, str]:
 
 
 def _confere(chave_hex: str, dados: bytes, assinatura_hex: str) -> bool:
-    from capsula.crypto.capsula_assinatura import BadSignatureError
-    from capsula.crypto.capsula_assinatura import VerifyKey
-    try:
-        VerifyKey(bytes.fromhex(chave_hex)).verify(dados, bytes.fromhex(assinatura_hex))
-        return True
-    except (BadSignatureError, ValueError, TypeError):
-        return False
+    """Carteira comum ou tríade (crypto/assinatura_dono.py)."""
+    from capsula.crypto.assinatura_dono import conferir_dono_hex
+    return conferir_dono_hex(chave_hex, dados, assinatura_hex)
 
 
 def _dono(chave_hex: str) -> str | None:

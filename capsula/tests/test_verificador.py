@@ -97,8 +97,10 @@ def test_api_base_e_quem_serviu_a_pagina():
     """A interface fala com o nó que a serviu — não com um endereço fixo.
 
     Era isto que quebrava o acesso de fora: todo host diferente de localhost era
-    mandado para api.capsuleos.com, então abrir o nó pelo IP da rede ou por um
+    mandado para um endereço fixo, então abrir o nó pelo IP da rede ou por um
     link (túnel, domínio) dava "não foi possível conectar na API".
+    A reserva para página aberta de um arquivo é o nó público da rede de teste; o
+    domínio antigo (capsuleos.com) não é mais do projeto e não pode voltar aqui.
     """
     if _pular_sem_node():
         return
@@ -126,9 +128,10 @@ def test_api_base_e_quem_serviu_a_pagina():
     assert base_para("http://localhost:8000/") == "http://localhost:8000"
     assert base_para("http://192.168.1.3:8000/") == "http://192.168.1.3:8000"
     assert base_para("https://algum-tunel.trycloudflare.com/") == "https://algum-tunel.trycloudflare.com"
-    assert base_para("https://capsuleos.com/") == "https://capsuleos.com"
+    assert base_para("https://exemplo.org/") == "https://exemplo.org"
     # página aberta de um arquivo não tem nó por trás
-    assert base_para("file:///C:/x/index.html") == "https://api.capsuleos.com"
+    assert base_para("file:///C:/x/index.html") == "https://no-capsula-production.up.railway.app"
+    assert "capsuleos" not in trecho
     # e quem já definiu a base (o verificador) manda nela
     assert base_para("https://algum-tunel.trycloudflare.com/", pre="http://127.0.0.1:8000") == "http://127.0.0.1:8000"
     print("  OK a interface fala com o nó que a serviu (localhost, IP da rede, túnel ou domínio)")

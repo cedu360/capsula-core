@@ -5,22 +5,19 @@
   <meta charset="utf-8" />
   <script>
     // API base: quem serviu esta página é o nó, e é com ele que a interface fala
-    // — seja localhost, o IP do PC na rede, um túnel ou um domínio. Antes, todo
-    // host que não fosse localhost era mandado para api.capsuleos.com: abrir o
-    // nó pelo endereço dele (de outro computador, de um link) dava "não foi
-    // possível conectar na API".
+    // — seja localhost, o IP do PC na rede, um túnel ou um domínio.
     // O verificador define window.CAPSULA_API_BASE antes do código e manda nela.
     // Para forçar manualmente: window.CAPSULA_API_BASE = 'http://127.0.0.1:8000'
     (function () {
       if (window.CAPSULA_API_BASE) return;
       var origem = location.origin;
-      // file:// não tem nó por trás; aí só resta a API pública do projeto
-      window.CAPSULA_API_BASE = /^https?:/i.test(origem) ? origem : 'https://api.capsuleos.com';
+      // file:// não tem nó por trás; aí só resta o nó público da rede de teste
+      window.CAPSULA_API_BASE = /^https?:/i.test(origem) ? origem : 'https://no-capsula-production.up.railway.app';
     })();
   </script>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="Capsula: rede de teste com moeda própria, a CEDUCOIN. Carteira de 24 palavras e assinatura feita só com mistura." />
-  <title>Capsula · moeda e carteira</title>
+  <meta name="description" content="Capsula: um modelo de criptografia próprio (árvores de pais e filhos, Mapa dos 9 Reinos e tríade de árvores) e a moeda CEDUCOIN, construída com ele. Versão beta, na rede de teste." />
+  <title>Capsula · criptografia, moeda e carteira</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,7 +26,7 @@
        novo em vez de reaproveitar o antigo do cache. Suba o número ao alterar
        styles.css ou app.js. -->
   <link rel="stylesheet" href="styles.css?v=3">
-  <link rel="stylesheet" href="site.css?v=1">
+  <link rel="stylesheet" href="site.css?v=2">
 </head>
 
 <body>
@@ -41,12 +38,13 @@
       <div class="brand-logo"><img src="logo.svg" alt="" /></div>
       <div>
         <div class="brand-name">Capsula</div>
-        <div class="brand-sub">Matriz de 9 Reinos · rede de teste</div>
+        <div class="brand-sub">Modelo de criptografia · versão beta</div>
       </div>
     </a>
     <nav class="cx-nav cx-so-entrada" aria-label="Seções do site">
-      <a href="#como">Como funciona</a>
+      <a href="#modelo">A criptografia</a>
       <a href="carteira.html">A carteira por dentro</a>
+      <a href="tecnica.html">Página técnica</a>
       <a href="#no">Ser um nó</a>
       <a href="#app">App</a>
     </nav>
@@ -73,15 +71,18 @@
         <div class="cx-dentro">
           <div>
             <div class="cx-selo"><i></i> Versão beta · rede de teste</div>
-            <h1 class="cx-h1">Uma moeda com assinatura própria, guardada em <em>24 palavras.</em></h1>
-            <p class="cx-lide">A Capsula é uma rede com moeda própria, a CEDUCOIN. Cada transação é assinada só com
-              mistura SHAKE-256, sem curva elíptica, no desenho do SLH-DSA, o padrão pós-quântico de assinatura do
-              NIST. A chave nasce no seu aparelho e nunca sai dele.</p>
+            <h1 class="cx-h1">Um modelo de criptografia próprio. <em>E uma moeda construída com ele.</em></h1>
+            <p class="cx-lide">A Capsula é um modelo de criptografia. O RSA e as curvas elípticas, que protegem
+              quase tudo hoje, caem diante de um computador quântico grande. A Capsula foi desenhada para não
+              depender desse tipo de conta: assina com árvores de pais e filhos, tranca e abre com uma chave que
+              nasce do Mapa dos 9 Reinos, e guarda a carteira numa tríade de árvores. A moeda CEDUCOIN e a rede
+              são construídas com ela.</p>
             <div class="cx-acoes">
-              <button type="button" class="cx-btn cx-btn-cheio" onclick="abrirPainel('wallet')">Abrir carteira</button>
-              <a class="cx-btn cx-btn-linha" href="carteira.html">Como a carteira funciona</a>
+              <a class="cx-btn cx-btn-cheio" href="#modelo">Conhecer a criptografia</a>
+              <button type="button" class="cx-btn cx-btn-linha" onclick="abrirPainel('wallet')">Abrir carteira</button>
             </div>
-            <p class="cx-abre-nota">Também no celular: <a href="#app">app para Android</a>.</p>
+            <p class="cx-abre-nota">Para refazer e conferir as contas: <a href="tecnica.html">página técnica, passo a passo</a>.
+              No celular: <a href="#app">app para Android</a>.</p>
           </div>
 
           <aside class="cx-rede" id="rede" aria-label="Rede ao vivo">
@@ -101,18 +102,70 @@
         </div>
       </section>
 
-      <section class="cx-numeros" aria-label="A assinatura em números">
+      <section class="cx-numeros" aria-label="O modelo em números">
         <div class="cx-dentro">
-          <div class="cx-numero"><b>24</b><span>palavras guardam a carteira inteira</span></div>
-          <div class="cx-numero"><b>32 bytes</b><span>é o tamanho da chave pública</span></div>
-          <div class="cx-numero"><b>49.925 bytes</b><span>tem cada assinatura, no nível forte</span></div>
-          <div class="cx-numero"><b>0</b><span>contadores: nada para lembrar entre uma assinatura e outra</span></div>
+          <div class="cx-numero"><b>24</b><span>palavras guardam a carteira inteira: as duas chaves saem delas</span></div>
+          <div class="cx-numero"><b>32 bytes</b><span>é a chave pública da carteira, o centro da tríade</span></div>
+          <div class="cx-numero"><b>49.925 bytes</b><span>tem cada assinatura, feita só com mistura</span></div>
+          <div class="cx-numero"><b>7 dias</b><span>dura cada matriz da chave de trancar, e ela troca sozinha</span></div>
+        </div>
+      </section>
+
+      <section class="cx-faixa" id="modelo">
+        <div class="cx-dentro">
+          <div class="cx-olho">A criptografia</div>
+          <h2 class="cx-h2">Três peças: assinar, trancar e guardar.</h2>
+          <p class="cx-lide">A Capsula não é só uma moeda. É um sistema de criptografia com três peças, e a moeda
+            é a primeira coisa construída com ele.</p>
+          <div class="cx-pecas">
+            <article class="cx-peca">
+              <span class="cx-tag rede">Na rede · transações e blocos</span>
+              <h3>Assinar: árvores de pais e filhos</h3>
+              <p>Os segredos viram correntes, as correntes viram folhas, e as folhas se juntam de duas em duas
+                até o topo, que é a chave pública. A prova é feita só com a mistura SHAKE-256, sem curva elíptica
+                e sem fatoração. É o desenho do SLH-DSA, o padrão do NIST para assinar só com mistura, em formato próprio.</p>
+              <a href="carteira.html#c2">Os 10 passos da chave</a>
+            </article>
+            <article class="cx-peca">
+              <span class="cx-tag rede">Na rede · mensagens entre carteiras</span>
+              <h3>Trancar e abrir: o Mapa dos 9 Reinos</h3>
+              <p>Do Mapa dos 9 Reinos nasce uma tabela pública de 640 por 640 números. A chave é essa tabela
+                multiplicada por um segredo, mais um pouco de ruído, sem a estrutura em blocos do ML-KEM. A matriz
+                de cada carteira troca a cada 7 dias, sem trocar de palavras.</p>
+              <a href="carteira.html#c6">Como a carteira tranca e abre</a>
+            </article>
+            <article class="cx-peca">
+              <span class="cx-tag rede">Na rede · o endereço de cada carteira</span>
+              <h3>Guardar: a tríade de árvores</h3>
+              <p>Das 24 palavras saem três pontas secretas. De cada lado do triângulo nasce uma árvore de
+                assinatura inteira, e os três topos se encontram no centro, que é o número público da carteira
+                e de onde sai o endereço. Uma ponta sozinha não assina nada.</p>
+              <a href="carteira.html#c7">A tríade, com figura</a>
+            </article>
+          </div>
+
+          <div class="cx-contra">
+            <div>
+              <h3>Contra o algoritmo de Shor</h3>
+              <p>Num computador quântico grande, o Shor resolve as duas contas em que o RSA e as curvas
+                elípticas se apoiam: fatoração e logaritmo discreto. Nenhuma das três peças da Capsula usa
+                essas contas.</p>
+            </div>
+            <div>
+              <h3>Contra o algoritmo de Grover</h3>
+              <p>O Grover acelera a busca por tentativa e corta pela metade a força de uma mistura. Por isso a
+                assinatura trabalha com números de 256 bits, para sobrarem 128.</p>
+            </div>
+            <p class="cx-contra-nota">Resistir a esses dois ataques é o objetivo do desenho, não um resultado provado: o código e os
+              parâmetros são próprios e ainda não passaram por revisão de fora. Por isso tudo está descrito para
+              qualquer pessoa refazer, testar e apontar erros na <a href="tecnica.html">página técnica</a>.</p>
+          </div>
         </div>
       </section>
 
       <section class="cx-faixa" id="como">
         <div class="cx-dentro">
-          <div class="cx-olho">Como funciona</div>
+          <div class="cx-olho">A assinatura por dentro</div>
           <h2 class="cx-h2">Das 24 palavras ao endereço, só por mistura.</h2>
           <p class="cx-lide">Nenhum passo usa multiplicação de números grandes nem curva. Cada resultado é a mistura
             do anterior, e mistura não tem caminho de volta.</p>
@@ -141,18 +194,21 @@
           </div>
           <div class="cx-depois">
             <a class="cx-btn cx-btn-linha" href="carteira.html">Ver os 10 passos, com figuras</a>
+            <a class="cx-btn cx-btn-linha" href="tecnica.html">Ver as contas exatas</a>
           </div>
         </div>
       </section>
 
       <section class="cx-faixa" id="hoje">
         <div class="cx-dentro">
-          <div class="cx-olho">O que já funciona</div>
-          <h2 class="cx-h2">Quatro coisas, prontas para testar.</h2>
+          <div class="cx-olho">Construído com ela</div>
+          <h2 class="cx-h2">A moeda e a rede, prontas para testar.</h2>
+          <p class="cx-lide">A CEDUCOIN é a primeira aplicação do modelo. Cada transação e cada bloco levam a
+            assinatura da Capsula, e as mensagens entre carteiras são trancadas pela chave de trancar.</p>
           <div class="cx-grade4">
             <button type="button" class="cx-cartao-acao" onclick="abrirPainel('wallet')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2z"/><path d="M16.5 14h.01"/></svg>
-              <span><strong class="cx-t">Carteira</strong><span class="cx-d">Crie uma carteira nova ou entre com as suas palavras. Tudo é calculado no navegador.</span><span class="cx-ir">Abrir carteira</span></span>
+              <span><strong class="cx-t">Carteira</strong><span class="cx-d">Crie uma carteira nova ou entre com as suas palavras. As chaves de assinar e de trancar são calculadas no navegador.</span><span class="cx-ir">Abrir carteira</span></span>
             </button>
             <button type="button" class="cx-cartao-acao" onclick="abrirPainel('wallet')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/><path d="M18 7l-3 3"/><path d="M6 17l3-3"/></svg>
@@ -160,7 +216,7 @@
             </button>
             <button type="button" class="cx-cartao-acao" onclick="abrirPainel('chat')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-              <span><strong class="cx-t">Mensagens</strong><span class="cx-d">Mensagens cifradas de uma carteira para outra, apagadas do nó assim que são lidas.</span><span class="cx-ir">Abrir mensagens</span></span>
+              <span><strong class="cx-t">Mensagens</strong><span class="cx-d">Trancadas pela chave de trancar da Capsula, de uma carteira para outra, e apagadas do nó assim que são lidas.</span><span class="cx-ir">Abrir mensagens</span></span>
             </button>
             <button type="button" class="cx-cartao-acao" onclick="abrirPainel('explorer')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -177,7 +233,7 @@
             <h2 class="cx-h2">A rede é de quem roda um nó.</h2>
             <p class="cx-lide">Uma rede não deve depender de uma máquina só. Um nó guarda a sua parte dos dados,
               responde aos desafios da rede e ajuda a manter tudo no ar. Outras pessoas rodando nós é o que faz a
-              Capsula ser uma rede de verdade.</p>
+              rede da Capsula ser uma rede de verdade.</p>
             <div class="cx-no-estado">
               <div class="cx-ficha"><b id="cxNoValidadores">…</b><span>validadores hoje</span></div>
               <div class="cx-ficha"><b id="cxNoNos">…</b><span>nós registrados</span></div>
@@ -208,15 +264,15 @@
             <p class="cx-lide">O app faz as mesmas contas do site, no próprio aparelho: cria as 24 palavras, mostra o
               saldo, assina os envios, troca mensagens entre carteiras e mostra os blocos da rede. Uma carteira
               criada aqui abre lá, e a de lá abre aqui.</p>
-            <p class="cx-obs">iPhone: em teste interno pelo TestFlight.</p>
+            <p class="cx-obs">iPhone: pelo <a href="https://testflight.apple.com/join/27hpVPU4" target="_blank" rel="noopener">TestFlight</a>, o app de testes da Apple. O link passa a funcionar quando a Apple aprovar a revisão beta.</p>
           </div>
           <div class="cx-app-caixa">
-            <h3>Carteira para Android, versão 0.2.0 beta, na rede de teste.</h3>
+            <h3>Carteira para Android, versão 0.3.0 beta, na rede de teste.</h3>
             <p>O Android vai pedir para permitir a instalação fora da loja. Quem já tem a versão anterior instala esta
               por cima. Esta versão usa uma chave de teste:
               quando sair a definitiva, será preciso desinstalar e instalar de novo, e a carteira volta com as suas 24 palavras.</p>
             <a class="cx-btn cx-btn-cheio btn-apk" href="/baixar/capsula-carteira.apk" download="capsula-carteira.apk">Baixar para Android (APK)</a>
-            <span class="hero-apk-sha">SHA-256: 2818db44a71bf26b0a7ca90a868ab76c3f036ed31803c63b68b3e47fd590f89c</span>
+            <span class="hero-apk-sha">SHA-256: 80181812bf2e2857baa1ebdedeb40da9293766657b900c6536f14bbc0a0b8820</span>
           </div>
         </div>
       </section>
@@ -227,6 +283,7 @@
             <h3>Em que pé está</h3>
             <ul>
               <li>É uma rede de teste: as moedas servem para experimentar e não têm valor.</li>
+              <li>Resistir a um computador quântico é o objetivo do desenho. Não há prova nem revisão de fora que confirme isso.</li>
               <li>A assinatura segue o desenho da família SPHINCS+, padronizada pelo NIST como SLH-DSA (FIPS 205), com formato próprio. Não é o padrão, e o código ainda não passou por revisão de especialista.</li>
               <li>As mensagens entre carteiras são trancadas pela chave de trancar da Capsula (matriz com ruído, nível 640, trocada a cada 7 dias), no lugar do X25519. É um estudo próprio, ainda sem revisão de especialista.</li>
             </ul>
@@ -236,7 +293,8 @@
             <ul>
               <li>Mais validadores, de pessoas diferentes.</li>
               <li>Transações mais leves na cadeia.</li>
-              <li>A tríade: uma carteira guardada em três partes, em que duas bastam para assinar.</li>
+              <li>A tríade no iPhone. O site e o app para Android já abrem a carteira em tríade; a versão do iPhone espera a aprovação da Apple.</li>
+              <li>Revisão de fora. A <a href="tecnica.html">página técnica</a> descreve tudo para quem quiser refazer e conferir.</li>
               <li>Documentos, contratos e loja voltam ao site quando a base estiver firme.</li>
             </ul>
           </div>
@@ -246,9 +304,10 @@
     </main>
   <footer class="cx-rodape">
     <div class="cx-dentro">
-      <span>Capsula · versão beta, na rede de teste</span>
+      <span>Capsula · modelo de criptografia · versão beta, na rede de teste</span>
       <nav aria-label="Rodapé">
         <a href="carteira.html">Como a carteira funciona</a>
+        <a href="tecnica.html">Página técnica</a>
         <button type="button" onclick="abrirPainel('explorer')">Blocos</button>
         <a href="#no">Ser um nó</a>
         <a href="https://cedu360.github.io/capsula-key/" target="_blank" rel="noopener">Página do estudo no GitHub</a>
@@ -403,6 +462,15 @@
                 </div>
               </div>
 
+              <div id="cxAntigo" style="display:none;margin-top:14px;padding:14px 16px;border:1px solid rgba(140,232,255,0.30);border-radius:14px;background:rgba(140,232,255,0.06);">
+                <div style="font-weight:700;font-size:13px;margin-bottom:6px;">Saldo no endereço antigo</div>
+                <div class="muted" id="cxAntigoTexto" style="font-size:12.5px;line-height:1.55;"></div>
+                <div class="actions" style="margin-top:10px;">
+                  <button class="btn-primary btn-mini" id="cxAntigoBtn" type="button" onclick="trazerSaldoAntigo()">Trazer para o endereço novo</button>
+                </div>
+                <div id="cxAntigoMsg" class="muted" style="display:none;font-size:12.5px;margin-top:8px;"></div>
+              </div>
+
               <div id="transferPanel"
                 style="display:none;margin-top:14px;padding:16px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,0.03);backdrop-filter:blur(8px);">
                 <h3 style="margin:0 0 12px;font-size:14px;font-weight:700;">Enviar CEDUCOIN</h3>
@@ -469,31 +537,11 @@
                   <span id="sessionLockLabel" style="font-size:11px;color:#6b7280;">Auto-lock em <span id="sessionLockTimer">30:00</span></span>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button class="btn-mini btn-ghost" onclick="doShowSeed()" title="Mostra a seed por 10 segundos">👁 Ver seed</button>
                   <button class="btn-mini btn-ghost" style="border-color:rgba(239,68,68,0.4);color:#f87171;" onclick="doLockSession()">🔓 Encerrar sessão</button>
                 </div>
               </div>
               <div style="margin-top:10px;height:3px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;">
                 <div id="lockProgressBar" style="height:100%;background:linear-gradient(90deg,#5a8bff,#8ce8ff);width:100%;transition:width 1s linear;border-radius:3px;"></div>
-              </div>
-            </div>
-
-            <!-- ===== MODAL VER SEED (10s) ===== -->
-            <div id="seedModal" style="display:none;position:fixed;inset:0;background:rgba(5,9,20,0.88);
-                 z-index:10000;align-items:center;justify-content:center;">
-              <div style="background:#111a33;border:1px solid rgba(90,139,255,0.38);border-radius:18px;
-                           padding:28px 32px;max-width:440px;width:90%;box-shadow:0 8px 40px rgba(0,0,0,0.55);">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-                  <div style="font-weight:700;font-size:15px;">🔐 Sua Seed (chave mestra)</div>
-                  <span id="seedModalTimer" style="font-size:13px;color:#f87171;font-weight:700;">10s</span>
-                </div>
-                <div style="background:rgba(90,139,255,0.10);border:1px solid rgba(90,139,255,0.30);border-radius:10px;
-                             padding:14px;font-family:monospace;font-size:14px;line-height:1.7;word-break:break-word;
-                             color:#e6fbff;user-select:all;" id="seedDisplay"></div>
-                <div class="muted" style="font-size:11px;margin-top:10px;">
-                  Não fotografe nem compartilhe. Esta janela fecha automaticamente em <span id="seedCountdownLabel">10</span>s.
-                </div>
-                <button class="btn" style="margin-top:14px;width:100%;" onclick="closeSeedModal()">Fechar agora</button>
               </div>
             </div>
 
@@ -1936,8 +1984,8 @@ capsula_get_contract_id()              → id_ptr
       </div>
     </div>
   </div>
-  <script src="chaves.js?v=6"></script>
-  <script src="app.js?v=11"></script>
+  <script src="chaves.js?v=7"></script>
+  <script src="app.js?v=12"></script>
   <script>
     // Entrada x painel. O endereço diz onde a pessoa está: #painel/wallet,
     // #painel/chat, #painel/explorer, #painel/node. Qualquer outro é a entrada.

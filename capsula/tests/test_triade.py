@@ -1,14 +1,14 @@
-"""Tríade Capsula (estudo, fora da rede): três pontas, um centro."""
+"""Tríade Capsula: três pontas, três árvores, um centro."""
 
 import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "estudos"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from capsula.crypto import capsula_assinatura as A  # noqa: E402
-import triade_capsula as T  # noqa: E402
+from capsula.crypto import triade as T  # noqa: E402
 
 IDENT = bytes(range(32))
 P = [b"ponta um " * 4, b"ponta dois " * 4, b"ponta tres " * 4]
@@ -117,3 +117,25 @@ def test_no_nivel_da_rede():
     assert len(s) == 49925 + 132 == T.tamanho(T.LADOS)
     assert T.conferir(ficha.centro, MSG, s)
     assert T.tamanho(T.PONTAS) == 3 * 49925 + 132
+
+
+def test_das_24_palavras_saem_as_pontas_e_sempre_a_mesma_triade():
+    from mnemonic import Mnemonic
+
+    m = Mnemonic("english")
+    palavras = m.to_mnemonic(bytes(range(32)))
+    seed = m.to_seed(palavras, "")
+    pontas = T.pontas_da_seed(seed)
+    assert len(set(pontas)) == 3 and all(len(p) == 32 for p in pontas)
+    a, b = T.criar_da_seed(seed, nivel=A.RAPIDA), T.criar_da_seed(seed, nivel=A.RAPIDA)
+    assert a.centro == b.centro and a.endereco == b.endereco and a.modo == T.LADOS and a.tem_frase == 0
+    assert a.ident == T.ident_das_pontas(pontas)
+    # outra senha extra, outra seed, outra tríade
+    assert T.criar_da_seed(m.to_seed(palavras, "x"), nivel=A.RAPIDA).centro != a.centro
+    # a assinatura da carteira fecha no centro e é do lado 0
+    s = T.assinar_da_seed(seed, MSG, nivel=A.RAPIDA)
+    assert s[:4] == bytes([T.VERSAO, T.LADOS, T.LADO_QUE_ASSINA, 0]) and T.conferir(a.centro, MSG, s)
+    assert not T.conferir(a.centro, MSG + b"!", s)
+    # qualquer outro lado também fecha no mesmo centro
+    for lado, (i, j) in enumerate(T.PARES):
+        assert T.conferir(a.centro, MSG, T.assinar(a, {i: pontas[i], j: pontas[j]}, MSG))
