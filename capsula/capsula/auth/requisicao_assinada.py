@@ -42,13 +42,18 @@ diferença entre como o navegador e o Python escrevem números ou acentos.
 O que isto garante: só quem tem a seed age como aquele endereço; o nó não pode
 reaproveitar a assinatura para outra rota, outro corpo ou depois de 5 minutos,
 nem repetir no mesmo nó.
-O que NÃO garante: que outro nó recuse a mesma requisição dentro da janela de
-5 minutos. Deduplicar entre nós exige consenso.
+Os nonces vistos ficam em CAPSULA_HOME/auth/nonces_http.log e voltam na
+partida (o nó usa `ligar_nonces_em_disco`). Com consenso, o nó também recusa um
+nonce que já está na chain, venha o pedido de onde vier.
+O que NÃO garante: que outro nó recuse, dentro da janela de 5 minutos, um pedido
+que ainda não virou bloco (uma leitura, por exemplo). Para o que vai para a
+chain, quem decide é o consenso: o par (chave, nonce) entra uma vez só.
 """
 
 from __future__ import annotations
 
 import hashlib
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -97,16 +102,57 @@ def mensagem(metodo: str, caminho: str, ts: str, nonce: str, corpo: bytes) -> by
 
 
 class Nonces:
-    """Nonces já usados dentro da janela. Em memória: a janela é curta."""
+    """Nonces já usados dentro da janela.
 
-    def __init__(self, janela: float = JANELA_SEGUNDOS):
+    Em memória e, se houver `arquivo`, também em disco: um registro só de acréscimo
+    ("ts chave:nonce" por linha), relido na partida. Assim um pedido assinado não
+    vale de novo só porque o nó reiniciou.
+
+    `na_chain(chave, nonce)`, se dada, consulta a chain: um pedido cujo nonce já
+    entrou num bloco (feito em QUALQUER nó) é recusado aqui também.
+    """
+
+    def __init__(self, janela: float = JANELA_SEGUNDOS, arquivo=None, na_chain=None):
         self.janela = janela
         self._vistos: dict[str, float] = {}
         self._lock = threading.Lock()
         self._limpo_em = 0.0
+        self.na_chain = na_chain
+        self._arquivo = None
+        if arquivo is not None:
+            self._abrir(arquivo)
+
+    def _abrir(self, arquivo) -> None:
+        from pathlib import Path
+        p = Path(arquivo)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        limite = time.time() - 2 * self.janela
+        vivos: dict[str, float] = {}
+        if p.exists():
+            for linha in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                ts, _, k = linha.partition(" ")
+                try:
+                    t = float(ts)
+                except ValueError:
+                    continue
+                if t > limite and k:
+                    vivos[k] = t
+        # reescreve só o que ainda vale (o arquivo não cresce sem fim)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text("".join(f"{t:.3f} {k}\n" for k, t in vivos.items()), encoding="utf-8")
+        os.replace(tmp, p)
+        self._vistos.update(vivos)
+        self._arquivo = open(p, "a", encoding="utf-8")
+        self._caminho = p
 
     def consumir(self, chave: str, nonce: str, agora: float) -> bool:
         k = chave + ":" + nonce
+        if self.na_chain is not None:
+            try:
+                if self.na_chain(chave, nonce):
+                    return False
+            except Exception:
+                pass
         with self._lock:
             if agora - self._limpo_em > 30:
                 limite = agora - 2 * self.janela
@@ -115,10 +161,20 @@ class Nonces:
             if k in self._vistos:
                 return False
             self._vistos[k] = agora
+            if self._arquivo is not None:
+                self._arquivo.write(f"{agora:.3f} {k}\n")
+                self._arquivo.flush()
             return True
 
 
 NONCES = Nonces()
+
+
+def ligar_nonces_em_disco(pasta, na_chain=None) -> None:
+    """Chamado pela API na partida: NONCES passa a sobreviver a reinício e a olhar a chain."""
+    from pathlib import Path
+    NONCES._abrir(Path(pasta) / "nonces_http.log")
+    NONCES.na_chain = na_chain
 
 
 def embrulhar(assinatura: bytes, corpo: bytes = b"", assinatura_tx: bytes = b"") -> bytes:

@@ -150,8 +150,10 @@ que isso arredonda a metade para cima, como o `Math.round` do navegador faz com 
 positivos.
 
 **Repetição (replay).**
-- No nó que recebe o pedido: janela de 5 minutos e nonce guardado em memória. Só vale
-  naquele nó e some quando ele reinicia.
+- No nó que recebe o pedido: janela de 5 minutos; o nonce fica em memória e em
+  `CAPSULA_HOME/auth/nonces_http.log`, que volta na partida. Com consenso, o nó também
+  recusa um nonce que já está na chain, venha o pedido de qual nó vier. O que um nó não
+  sabe é o nonce de um pedido que outro nó atendeu e que não virou bloco (uma leitura).
 - Na chain, para a rede inteira: o par (chave, nonce) entra uma vez, o mesmo evento
   entra uma vez, e a mesma `tx` não justifica dois débitos. Esse estado (`Estado.nonces`,
   `Estado.eventos`) é recalculado da chain a cada partida (`regras.estado_da_chain`),

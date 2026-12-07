@@ -61,7 +61,7 @@ O que ainda **não** está pronto:
   rodar a cerimônia de chaves (seção Consenso).
 - **Fatos do operador** (Pix, airdrop, recompensa) são conferidos só pela assinatura dele,
   não pelo fato. Com um nó só isso é o desenho; com mais nós, precisa de regra própria.
-- **Chat e canal entre nós ainda usam X25519** (curva elíptica).
+- **O canal entre nós ainda assina com Ed25519** (`consensus/signing.py`, curva elíptica). O chat já tranca com a chave de trancar da Capsula (`capsula/TRANCA.md`).
 - **Bloco com uma transferência ocupa ~700 KB na chain** (assinaturas em hex, repetidas no evento da taxa).
 
 **Estudo.** A assinatura e o desenho não passaram por revisão de especialista. As moedas
@@ -281,7 +281,7 @@ deixam quem assina escolher o papel.
   vai assinada (assinatura da Capsula). O endereço CAPS é calculado a partir da chave pública,
   e é isso que permite a qualquer nó conferir uma assinatura sem conhecer a seed
 - Arquivos são cifrados antes de sair; quem guarda não consegue ler
-- Mensagens são cifradas **no navegador**, ponta a ponta (X25519 + AES-GCM). O nó
+- Mensagens são cifradas **no navegador**, ponta a ponta (chave de trancar da Capsula, matriz trocada a cada 7 dias, + AES-GCM; ver `capsula/TRANCA.md`). O nó
   transporta pacote fechado, não consegue trocar a chave de ninguém (ela é
   publicada com assinatura do dono) e não consegue inventar remetente (cada
   mensagem é assinada por quem enviou). Mensagens pendentes só são apagadas com
@@ -302,8 +302,9 @@ deixam quem assina escolher o papel.
   assina confere pelo hash do arquivo que recebeu por outro meio, ou assina sem
   conferir (a interface avisa antes).
 - **Sem consenso, outro nó pode repetir uma operação sua por 5 minutos.** Cada
-  operação assinada vale uma vez em cada nó; numa rede com consenso (abaixo) o
-  par (chave, nonce) só entra na chain uma vez, e a repetição morre ali.
+  operação assinada vale uma vez em cada nó (também depois de o nó reiniciar:
+  os nonces ficam em disco); numa rede com consenso (abaixo) o par (chave, nonce)
+  só entra na chain uma vez, e todo nó recusa na porta um nonce que já está lá.
 - **Não esconde de um nó quando você lê o chat.** A caixa de entrada é pedida com
   a sua assinatura; o conteúdo segue fechado, mas o nó sabe que o endereço leu.
 - **A rede depende dos validadores estarem no ar.** O programa vem com a rede

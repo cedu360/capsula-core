@@ -328,6 +328,8 @@ def test_repetir_a_mesma_requisicao_em_outro_no(nos, entrada, validadores):
 
     outro = validadores[0]
     r2 = httpx.post(outro.url + caminho, content=viaja, headers=cab, timeout=15.0)
+    # o nonce já está na chain: o outro nó recusa logo na porta
+    assert r2.status_code == 401 and "repetida" in r2.text, (r2.status_code, r2.text)
     time.sleep(8)
     for n in nos:
         assert abs(n.saldo(BOB.address) - (antes_b + valor)) < 1e-9, (

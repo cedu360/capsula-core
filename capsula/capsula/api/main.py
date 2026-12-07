@@ -938,6 +938,13 @@ if CONSENSO.ativo and GENESIS.get("compativel"):
     print(f"[consenso] {CONSENSO.n} validadores, quórum {CONSENSO.quorum}; "
           f"este nó {'É' if NO_CONSENSO.validador else 'não é'} validador")
 
+# Nonces das requisições assinadas: sobrevivem a reinício e, com consenso, um
+# nonce que já está na chain (pedido feito em qualquer nó) é recusado aqui também.
+from capsula.auth import requisicao_assinada as _ra_nonces
+_ra_nonces.ligar_nonces_em_disco(
+    BASE_DIR / "auth",
+    na_chain=(lambda chave, nonce: (chave, nonce) in NO_CONSENSO.estado.nonces) if NO_CONSENSO else None)
+
 from capsula.node.rede import Rede as _Rede
 REDE = _Rede(EVENT_LEDGER, GENESIS, ao_aceitar=_indexar_bloco_recebido,
              aceitar_certificado=(lambda b: NO_CONSENSO.confirmar(b, b.get("certificado"))) if NO_CONSENSO else None)
