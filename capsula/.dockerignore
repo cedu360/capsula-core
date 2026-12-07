@@ -1,0 +1,24 @@
+# nada de carteira, seed, dados de teste ou ambiente local dentro da imagem
+.venv/
+.capsula/
+.claude/
+**/__pycache__/
+*.pyc
+*.wallet
+*.seed
+**/wallet.json
+**/wallet.seed
+wallet_legacy_pre_bip39.json
+shards/
+capsula/shards/
+blocks/
+native/
+installer/
+tests/
+*.caps
+*.capx
+*.htrfs
+*.txt
+!requirements.txt
+*.jpeg
+*.bat

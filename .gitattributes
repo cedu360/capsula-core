@@ -1,0 +1,9 @@
+# Arquivos cujo SHA-256 é assinado (manifesto da interface) ou publicado (README).
+# O Git NÃO pode converter quebras de linha neles: com core.autocrlf, o arquivo
+# do disco e o do repositório teriam bytes diferentes, e um nó instalado por
+# git clone seria recusado como "não oficial". Todos ficam com LF.
+capsula/capsula/frontend/*.html -text
+capsula/capsula/frontend/*.js -text
+capsula/capsula/frontend/*.css -text
+capsula/capsula/frontend/frontend.manifest.json -text
+capsula/verificador/*.html -text

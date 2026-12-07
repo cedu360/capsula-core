@@ -1,0 +1,11 @@
+.build/
+build/
+.gradle/
+local.properties
+*.xcodeproj
+DerivedData/
+*.keystore
+*.jks
+*.p8
+.env*
+App/Info.plist

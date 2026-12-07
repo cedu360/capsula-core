@@ -1,0 +1,31 @@
+{
+  "versao": 1,
+  "arquivos": {
+    "app.js": {
+      "sha256": "ea3630b95c7c3d31999b0133aede09ff1ddd452fe76e078e5befdff937cf1c08",
+      "bytes": 214621
+    },
+    "chaves.js": {
+      "sha256": "d1b76548ec2f54feb0b0f5cbb5998b479ca70a612d586d3aa2484f8a0d2c0f99",
+      "bytes": 34242
+    },
+    "index.html": {
+      "sha256": "5e63b279fcb166136f33b7ff5ec3d774b6a767ee979c190fff74af71e358bde7",
+      "bytes": 108125
+    },
+    "sign.html": {
+      "sha256": "c15b4bf46ea8c23c2d45e9f397c3b0adfbb84dda62f188079a7740b3662ee52d",
+      "bytes": 1860
+    },
+    "styles.css": {
+      "sha256": "cd9be32bd4c8f5eeda887b131a7cae65b884c3151c965d360addb20b9530c285",
+      "bytes": 47372
+    }
+  },
+  "hash_do_conjunto": "6f8e22343bfb76943d63291a0c15447c0b638d6c3b07d2f217b7134c72a926be",
+  "assinatura": {
+    "algoritmo": "ed25519",
+    "chave_publica": "b74e5bd0c83dd3c48c10545d0904a62af332293b6946bd3f84308171ab76cc8a",
+    "valor": "ff04064a622b168a89569faa40dc4f5fd5814d8a64883a86cb0e45951aef57a15298430bc3a6f7024d39fc0b0fb91e7ae8461701d2fb535e85048a3733458d0f"
+  }
+}

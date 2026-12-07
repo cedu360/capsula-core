@@ -1,0 +1,23 @@
+{
+  "template_id": "data_sale",
+  "name": "Venda de Acesso a Dado (BID)",
+  "description": "Venda de acesso a um dado/arquivo armazenado na rede Capsula. O comprador deposita o valor em escrow; o vendedor concede acesso ao BID; o comprador confirma o recebimento para liberar o pagamento.",
+  "roles": ["seller", "buyer"],
+  "required_signatures": ["seller", "buyer"],
+  "escrow": {
+    "token": "CEDUCOIN",
+    "required": true
+  },
+  "flow": [
+    "awaiting_signatures → (ambos assinam) → awaiting_funds",
+    "awaiting_funds → (buyer deposita) → awaiting_access_grant",
+    "awaiting_access_grant → (seller concede acesso) → awaiting_confirmation",
+    "awaiting_confirmation → (buyer confirma) → completed"
+  ],
+  "params_schema": {
+    "title":       {"type": "string", "required": true,  "label": "Título do dado"},
+    "amount":      {"type": "int",    "required": true,  "label": "Valor em CEDUCOIN"},
+    "bid":         {"type": "string", "required": false, "label": "BID do arquivo (opcional)"},
+    "description": {"type": "string", "required": false, "label": "Descrição"}
+  }
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Capsula API
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/capsula
+ExecStart=/usr/bin/python3 -m uvicorn capsula.api.main:app --host 0.0.0.0 --port 8000 --h11-max-incomplete-event-size 262144
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

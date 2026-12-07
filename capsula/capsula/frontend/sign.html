@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <title>Capsula — Assinar documento</title>
+  <!--
+    Esta página NÃO pede mais a seed. Ela existia para assinar por link, mas era
+    aberta direto do nó do dono do documento, fora do verificador, e quem assinava
+    colava a própria seed nela. A assinatura agora acontece dentro da interface
+    verificada (/#assinar=TOKEN). Aqui só se converte o link antigo.
+  -->
+  <style>
+    body{margin:0;font:15px/1.6 Inter,system-ui,-apple-system,sans-serif;background:#091023;color:#f0f4ff;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;background-image:radial-gradient(ellipse 900px 560px at 50% -10%,rgba(90,139,255,0.20),transparent 65%)}
+    main{max-width:520px;width:100%;background:linear-gradient(160deg,rgba(22,36,71,0.75),rgba(13,21,44,0.88));border:1px solid rgba(90,139,255,0.26);border-radius:18px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,0.55)}
+    .topo{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+    .topo img{width:34px;height:34px;display:block}
+    .marca{font-size:18px;font-weight:700;letter-spacing:-0.3px}
+    h1{font-size:20px;margin:0 0 8px}
+    code{display:block;word-break:break-all;background:#091023;border:1px solid rgba(140,184,255,0.18);border-radius:10px;padding:10px 12px;margin:12px 0;color:#8ce8ff;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px}
+    a{color:#76a4ff}
+    .nota{color:#8d9bb8;font-size:13px}
+  </style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <img src="logo.svg" alt="Capsula" />
+    <span class="marca">Capsula</span>
+  </div>
+  <h1>Assinar documento</h1>
+  <p>O jeito de assinar mudou: a assinatura acontece dentro da interface do Capsula, conferida pelo
+     verificador, e a sua seed fica no seu navegador.</p>
+  <p><b>Abra o verificador do Capsula no seu computador e cole este link:</b></p>
+  <code id="novo">—</code>
+  <p class="nota">Sem o verificador, não há como saber se a página que um nó entrega é a oficial.
+     <a id="ir" href="#">Abrir mesmo assim, sem verificar</a></p>
+</main>
+<script>
+  (function () {
+    var t = new URLSearchParams(location.search).get('token') || '';
+    if (!/^[A-Za-z0-9_-]{20,128}$/.test(t)) { document.getElementById('novo').textContent = 'link inválido'; return; }
+    var novo = location.origin + '/#assinar=' + t;
+    document.getElementById('novo').textContent = novo;
+    document.getElementById('ir').href = novo;
+  })();
+</script>
+</body>
+</html>

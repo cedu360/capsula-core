@@ -1,0 +1,10 @@
+{
+  "template_id": "nda",
+  "name": "NDA (Confidencialidade)",
+  "roles": ["party_a", "party_b"],
+  "required_signatures": ["party_a", "party_b"],
+  "params_schema": {
+    "title": {"type": "string", "required": true},
+    "summary": {"type": "string", "required": false}
+  }
+}

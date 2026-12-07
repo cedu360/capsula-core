@@ -1,0 +1,9 @@
+ESTUDO: Capsula sem contador. Tamanho inclui 5 bytes de parâmetros + ident + topo.
+
+opção               assinatura    abrir   assinar   hashes p/ assinar  conferir
+rápida (n=16)          17125 B    0.00s     0.12s             111.576    0.007s
+pequena (n=16)          7893 B    0.31s     2.27s           2.188.222    0.002s
+
+Todas: assinatura verdadeira confere; mensagem trocada, assinatura estragada e chave alheia falham;
+assinar a mesma mensagem duas vezes dá a mesma assinatura, sem guardar nada entre uma e outra.
+JavaScript do site (Node, SHAKE-256 em JS puro): cerca de 166.000 hashes por segundo -> rápida ~0,7 s por assinatura; pequena ~13 s.

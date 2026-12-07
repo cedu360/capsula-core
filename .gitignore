@@ -1,0 +1,121 @@
+# ============================================================
+# capsula-core-private (privado) e capsula-core (cópia pública, mesma árvore)
+#
+# ATENÇÃO: este arquivo é diferente do .gitignore do repo PÚBLICO.
+#
+# O público (cedu360/CapsuleOs) bloqueia o core proprietário — lá só entram
+# o node client e o README. Aqui é o oposto: este repo existe para guardar
+# o core INTEIRO, então ele NÃO pode ser ignorado.
+#
+# Histórico do problema: este arquivo era uma cópia do .gitignore público.
+# Resultado: todo arquivo novo do core (escrow, marketplace, social, chat
+# P2P, integridade do frontend) era silenciosamente descartado no commit e
+# só entrava com `git add -f`. Um esquecimento subia um main.py importando
+# um módulo que não existia no repositório.
+#
+# REGRA: aqui só se ignora o que é (a) segredo, (b) gerado, ou (c) descartável.
+# ============================================================
+
+# ---- SEGREDOS: nunca versionar, nem em repo privado ----
+.env
+*.env
+.capsula/
+.capsula_session
+*.wallet
+*.seed
+wallet*.json
+wallet_legacy_pre_bip39.json
+backup.wallet
+minha.wallet
+*.pem
+*.key
+*.crt
+# chave que assina os builds do frontend (ver frontend_integrity.py)
+signing_key*.txt
+
+# ---- GERADO: compilação, ambientes, builds ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+capsula/installer/build/
+capsula/installer/dist/
+capsula/installer/*.spec
+# saidas descartaveis das compilacoes de depuracao do instalador
+capsula/installer/dbg/
+capsula/installer/dbgwork/
+
+# ---- DESCARTÁVEL: saídas de execução e testes locais ----
+shards/
+test_stream_*/
+test_future_*/
+test_loc_*/
+# Dados gerados por rodar o sistema — regeneráveis, não são código.
+node_storage/
+ledger_index.db
+test_data/
+demo_data/
+node_a/
+node_b/
+node_c/
+teste_debug_*/
+test_f6_*/
+test_full_*/
+test_debug_comm.py
+test_fase*.py
+teste_fase*.py
+test_locator_debug.py
+test_reactive_loader.py
+teste_integracao_total_fase6.py
+demo_psp_network.py
+example_blocks_integration.py
+deploy.sh
+
+# Containers de dados produzidos pelo compressor
+*.caps
+*.capx
+*.htrfs
+
+# Arquivos de teste largados na raiz do pacote ao longo do desenvolvimento
+capsula/doc_restaurado.txt
+capsula/documento.txt
+capsula/engine_restored.txt
+capsula/engine_test.txt
+capsula/foto.jpeg
+capsula/grande.txt
+capsula/importante.txt
+capsula/index.html
+capsula/publico.txt
+capsula/restaurado_priv.txt
+capsula/restaurado_pub.txt
+capsula/segredo.txt
+capsula/t2.txt
+capsula/teste.txt
+capsula/teste_bifrost.txt
+capsula/teste_grande.txt
+capsula/teste_pequeno.txt
+capsula/capsula/foto.jpeg
+capsula/capsula/foto.jpg
+capsula/capsula/grande.bin
+capsula/capsula/texto.txt
+
+# ---- LOGS E RASCUNHOS ----
+LOG*.txt
+LOG*.TXT
+📋*.txt
+📋*.TXT
+
+# ---- EDITORES E SO ----
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+.claude/

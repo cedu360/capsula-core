@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capsula · Verificador</title>
+<!--
+  VERIFICADOR DA INTERFACE DO CAPSULA
+
+  Guarde este arquivo no seu computador e abra-o com dois cliques. Ele NÃO deve
+  ser aberto a partir de um nó: um nó que servisse o verificador poderia servir
+  um verificador falso. Baixe só do repositório oficial e confira o SHA-256
+  publicado no README.
+
+  O que ele faz:
+    1. baixa do nó o manifesto da interface e confere a assinatura Ed25519 com a
+       chave pública do projeto, que está escrita AQUI, não no nó;
+    2. baixa index.html, app.js e styles.css e confere o SHA-256 de cada um;
+    3. monta a página com EXATAMENTE os bytes conferidos. O navegador nunca busca
+       o código por conta própria, então o nó não tem chance de trocar o arquivo
+       entre a conferência e a execução.
+
+  E a seed:
+    A interface deriva as chaves no navegador e ASSINA cada operação; a seed
+    não vai para o nó. Mesmo assim, uma função ainda precisa da seed no nó
+    (abrir e enviar arquivos cifrados). Por isso:
+      - nó no seu computador (localhost): uso completo;
+      - nó de outra pessoa: login, loja, chat, moedas, contratos e assinatura de
+        documento por link funcionam
+        (tudo assinado). Qualquer requisição que leve a seed é bloqueada aqui,
+        antes de sair do navegador.
+-->
+<style>
+  :root { --bg:#0b0d14; --panel:#131725; --borda:#232a3d; --texto:#e7eaf3; --mudo:#8b93a9;
+          --ok:#34d399; --erro:#f87171; --aviso:#fbbf24; --acento:#8b5cf6; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--texto);
+         font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         display:flex; align-items:center; justify-content:center; padding:24px; }
+  main { width:100%; max-width:560px; }
+  h1 { font-size:22px; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--mudo); margin:0 0 22px; font-size:14px; }
+  .painel { background:var(--panel); border:1px solid var(--borda); border-radius:14px; padding:20px; }
+  label { display:block; font-size:13px; color:var(--mudo); margin-bottom:6px; }
+  .linha { display:flex; gap:8px; }
+  input { flex:1; min-width:0; background:#0b0d14; color:var(--texto); border:1px solid var(--borda);
+          border-radius:10px; padding:11px 12px; font:14px ui-monospace,Consolas,monospace; }
+  input:focus { outline:2px solid var(--acento); outline-offset:1px; }
+  button { background:var(--acento); color:#fff; border:0; border-radius:10px; padding:11px 16px;
+           font:600 14px system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
+  button:disabled { opacity:.5; cursor:default; }
+  .recentes { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .recentes button { background:transparent; border:1px solid var(--borda); color:var(--mudo);
+                     padding:4px 10px; font:12px ui-monospace,Consolas,monospace; }
+  .modo { margin-top:14px; font-size:13px; padding:10px 12px; border-radius:10px;
+          border:1px solid var(--borda); color:var(--mudo); }
+  .modo b { color:var(--texto); }
+  ol { list-style:none; padding:0; margin:18px 0 0; }
+  li { display:flex; gap:10px; align-items:baseline; padding:6px 0; font-size:14px; color:var(--mudo); }
+  li .i { width:18px; text-align:center; flex:none; }
+  li.ok { color:var(--texto); } li.ok .i { color:var(--ok); }
+  li.erro { color:var(--erro); }
+  code { font:12px ui-monospace,Consolas,monospace; color:var(--mudo); word-break:break-all; }
+  .falha { display:none; margin-top:16px; border:1px solid var(--erro); background:rgba(248,113,113,.08);
+           border-radius:12px; padding:14px 16px; }
+  .falha h2 { margin:0 0 6px; font-size:16px; color:var(--erro); }
+  .falha p { margin:0; font-size:14px; }
+  .rodape { color:var(--mudo); font-size:12px; margin-top:14px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Verificador do Capsula</h1>
+  <p class="sub">Confere se a interface que um nó entrega é a oficial, antes de rodar qualquer código dela.</p>
+
+  <div class="painel">
+    <label for="no">Endereço do nó ou link de assinatura</label>
+    <div class="linha">
+      <input id="no" value="http://localhost:8001" spellcheck="false" autocomplete="off">
+      <button id="ir">Verificar e abrir</button>
+    </div>
+    <div class="recentes" id="recentes"></div>
+    <div class="modo" id="modo"></div>
+
+    <ol id="passos"></ol>
+
+    <div class="falha" id="falha">
+      <h2>Não use esta interface</h2>
+      <p id="falhaMotivo"></p>
+    </div>
+  </div>
+  <p class="rodape">Chave do projeto: <code id="chave"></code></p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ==NUCLEO== (sem DOM: também roda nos testes, em Node)
+  var nucleo = (function () {
+    // Chave PÚBLICA do projeto. Tem que ser igual a CHAVE_PUBLICA_PROJETO em
+    // capsula/capsula/frontend_integrity.py — um teste confere.
+    var CHAVE_PUBLICA = "b74e5bd0c83dd3c48c10545d0904a62af332293b6946bd3f84308171ab76cc8a";
+
+    var LIMITE_MANIFESTO = 256 * 1024;
+    var LIMITE_ARQUIVO = 20 * 1024 * 1024;
+
+    function hexParaBytes(hex) {
+      if (typeof hex !== "string" || !/^([0-9a-f]{2})*$/i.test(hex)) throw new Error("hex inválido");
+      var out = new Uint8Array(hex.length / 2);
+      for (var i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+      return out;
+    }
+
+    function bytesParaHex(buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+        return ("0" + b.toString(16)).slice(-2);
+      }).join("");
+    }
+
+    // Reproduz, byte a byte, json.dumps(obj, sort_keys=True, separators=(",", ":"))
+    // do Python (com ensure_ascii, que é o padrão). Só aceita os tipos que o
+    // manifesto usa; qualquer outra coisa é recusada em vez de "quase igual".
+    function canonico(v) {
+      if (v === null) return "null";
+      if (typeof v === "string") {
+        return JSON.stringify(v).replace(/[\u007f-\uffff]/g, function (c) {
+          return "\\u" + ("0000" + c.charCodeAt(0).toString(16)).slice(-4);
+        });
+      }
+      if (typeof v === "number") {
+        if (!Number.isSafeInteger(v)) throw new Error("número não inteiro no manifesto");
+        return String(v);
+      }
+      if (typeof v === "boolean") return v ? "true" : "false";
+      if (Array.isArray(v)) return "[" + v.map(canonico).join(",") + "]";
+      if (typeof v === "object") {
+        var chaves = Object.keys(v).sort(function (a, b) {
+          // Python ordena por ponto de código; para chaves ASCII é igual
+          return a < b ? -1 : a > b ? 1 : 0;
+        });
+        return "{" + chaves.map(function (k) { return canonico(k) + ":" + canonico(v[k]); }).join(",") + "}";
+      }
+      throw new Error("tipo não suportado no manifesto");
+    }
+
+    function sha256Hex(bytes) {
+      return crypto.subtle.digest("SHA-256", bytes).then(bytesParaHex);
+    }
+
+    function suportaEd25519() {
+      if (!globalThis.crypto || !crypto.subtle) return Promise.resolve(false);
+      return crypto.subtle.importKey("raw", hexParaBytes(CHAVE_PUBLICA), { name: "Ed25519" }, false, ["verify"])
+        .then(function () { return true; }, function () { return false; });
+    }
+
+    // Confere a assinatura. Usa a chave escrita neste arquivo — nunca a que o
+    // manifesto diz ter, que o nó poderia trocar pela dele.
+    function verificarManifesto(texto) {
+      var m;
+      try { m = JSON.parse(texto); } catch (e) { return Promise.reject(new Error("manifesto não é JSON válido")); }
+      if (!m || typeof m !== "object" || !m.arquivos || typeof m.arquivos !== "object")
+        return Promise.reject(new Error("manifesto sem lista de arquivos"));
+      var a = m.assinatura;
+      if (!a || a.algoritmo !== "ed25519" || typeof a.valor !== "string")
+        return Promise.reject(new Error("manifesto não está assinado"));
+
+      var corpo = {};
+      Object.keys(m).forEach(function (k) { if (k !== "assinatura") corpo[k] = m[k]; });
+
+      var dados, assinatura;
+      try {
+        dados = new TextEncoder().encode(canonico(corpo));
+        assinatura = hexParaBytes(a.valor);
+      } catch (e) { return Promise.reject(e); }
+
+      return crypto.subtle.importKey("raw", hexParaBytes(CHAVE_PUBLICA), { name: "Ed25519" }, false, ["verify"])
+        .then(function (chave) { return crypto.subtle.verify({ name: "Ed25519" }, chave, assinatura, dados); })
+        .then(function (valida) {
+          if (!valida) throw new Error("a assinatura não é do projeto Capsula");
+          return sha256Hex(new TextEncoder().encode(canonico(m.arquivos)));
+        })
+        .then(function (resumo) {
+          if (resumo !== m.hash_do_conjunto) throw new Error("hash do conjunto não confere");
+          return m;
+        });
+    }
+
+    // Confere um arquivo contra o manifesto e devolve o TEXTO conferido.
+    function conferirArquivo(manifesto, caminho, bytes) {
+      var entrada = manifesto.arquivos[caminho];
+      if (!entrada) return Promise.reject(new Error(caminho + " não consta no manifesto assinado"));
+      if (bytes.byteLength !== entrada.bytes)
+        return Promise.reject(new Error(caminho + ": tamanho diferente do assinado"));
+      return sha256Hex(bytes).then(function (h) {
+        if (h !== entrada.sha256) throw new Error(caminho + ": conteúdo diferente do assinado");
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      });
+    }
+
+    function normalizarNo(url) {
+      var s = String(url || "").trim();
+      if (!/^[a-z]+:\/\//i.test(s)) s = "http://" + s;
+      var u;
+      try { u = new URL(s); } catch (e) { return null; }
+      if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+      if (u.username || u.password || (u.pathname && u.pathname !== "/") || u.search || u.hash) return null;
+      return u.protocol + "//" + u.host;
+    }
+
+    // Endereço de nó OU link de assinatura de documento.
+    //   http://host:porta                       -> { no }
+    //   http://host:porta/#assinar=TOKEN         -> { no, assinar }
+    //   http://host:porta/sign.html?token=TOKEN  -> { no, assinar }   (link antigo)
+    // O token vai para a interface conferida; nada da URL vira código.
+    function interpretarEndereco(texto) {
+      var s = String(texto || "").trim();
+      if (!/^[a-z]+:\/\//i.test(s)) s = "http://" + s;
+      var u;
+      try { u = new URL(s); } catch (e) { return null; }
+      var token = null;
+      var m = /^#assinar=([A-Za-z0-9_-]{20,128})$/.exec(u.hash || "");
+      if (m && (u.pathname === "/" || u.pathname === "") && !u.search) token = m[1];
+      if (!token && u.pathname === "/sign.html" && !u.hash) {
+        var t = u.searchParams.get("token") || "";
+        if (/^[A-Za-z0-9_-]{20,128}$/.test(t) && u.search === "?token=" + t) token = t;
+      }
+      if (token) {
+        var no = normalizarNo(u.protocol + "//" + u.host);
+        return no ? { no: no, assinar: token } : null;
+      }
+      var so = normalizarNo(texto);
+      return so ? { no: so, assinar: null } : null;
+    }
+
+    // A seed só pode ir para um nó NESTE computador.
+    function ehLocal(noNormalizado) {
+      var h = new URL(noNormalizado).hostname;
+      return h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+    }
+
+    function caminhoRelativo(ref) {
+      if (/^[a-z]+:/i.test(ref) || ref.indexOf("//") === 0) return null;   // absoluto/externo
+      return ref.split("#")[0].split("?")[0].replace(/^\.?\//, "");
+    }
+
+    // Lista o que o index.html carrega do próprio nó (e recusa código externo).
+    function recursosDoIndex(html) {
+      var scripts = [], estilos = [];
+      var re = /<script\b([^>]*)>/gi, mt;
+      while ((mt = re.exec(html))) {
+        var src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(mt[1]);
+        if (!src) continue;                                        // inline: já está no index conferido
+        var rel = caminhoRelativo(src[1]);
+        if (rel === null) throw new Error("a interface carrega código de fora do nó (" + src[1] + ")");
+        scripts.push(rel);
+      }
+      var rl = /<link\b([^>]*)>/gi;
+      while ((mt = rl.exec(html))) {
+        if (!/\brel\s*=\s*["']?stylesheet/i.test(mt[1])) continue;
+        var href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(mt[1]);
+        if (!href) continue;
+        var r = caminhoRelativo(href[1]);
+        if (r !== null) estilos.push(r);                           // CSS externo (fontes) não executa código
+      }
+      return { scripts: scripts, estilos: estilos };
+    }
+
+    // Script que roda ANTES de qualquer código da interface. Gerado aqui, pelo
+    // verificador; nada dele vem do nó.
+    function scriptDeGuarda(no, local, assinar) {
+      var cfg = JSON.stringify({ no: no, local: local, assinar: assinar || null });
+      // no seu próprio nó não há o que travar: nem embute o código do bloqueio
+      if (local) return "window.CAPSULA_VERIFICADO=" + cfg + ";";
+      return "(function(){var C=" + cfg + ";" +
+        "window.CAPSULA_VERIFICADO=C;" +
+        "var msg='Esta ação precisa da sua seed no nó (arquivos cifrados) e este nó não está no seu computador. Use o seu próprio nó para ela.';" +
+        "var semEfeito=function(m){m=String(m||'GET').toUpperCase();return m==='GET'||m==='HEAD';};" +
+        "var avisar=function(){var b=document.getElementById('capsulaGuarda');if(b){b.style.background='#7f1d1d';setTimeout(function(){b.style.background='#1e1b4b';},900);}};" +
+        // leva a seed? JSON com o campo mnemonic preenchido, formulário com o
+        // campo mnemonic, ou a seed na URL. Na dúvida (corpo ilegível), bloqueia.
+        "var levaSeed=function(url,b){" +
+          "if(/[?&]mnemonic=/i.test(String(url||'')))return true;" +
+          "if(b==null)return false;var t;" +
+          "try{if(typeof b==='string')t=b;" +
+            "else if(typeof FormData!=='undefined'&&b instanceof FormData)return b.has('mnemonic');" +
+            "else if(b instanceof ArrayBuffer||ArrayBuffer.isView(b))t=new TextDecoder().decode(b);" +
+            "else if(typeof URLSearchParams!=='undefined'&&b instanceof URLSearchParams)return b.has('mnemonic');" +
+            "else return true;}catch(e){return true;}" +
+          "try{var j=JSON.parse(t);if(j&&typeof j==='object')return typeof j.mnemonic==='string'&&j.mnemonic.length>0;}catch(e){}" +
+          "return /name=\"mnemonic\"/.test(t);};" +
+        "var assinada=function(h){try{return new Headers(h||{}).has('x-capsula-assinatura');}catch(e){return false;}};" +
+        "var f=window.fetch;window.fetch=function(i,o){" +
+          "var url=typeof i==='string'?i:(i&&i.url);var m=(o&&o.method)||(i&&i.method)||'GET';" +
+          "if(levaSeed(url,o&&o.body)||(!semEfeito(m)&&!assinada(o&&o.headers))){avisar();return Promise.reject(new Error(msg));}" +
+          "return f.apply(this,arguments);};" +
+        "var xo=XMLHttpRequest.prototype.open,xs=XMLHttpRequest.prototype.send;" +
+        "XMLHttpRequest.prototype.open=function(m,u){this.__capsulaMetodo=m;this.__capsulaUrl=u;return xo.apply(this,arguments);};" +
+        "XMLHttpRequest.prototype.send=function(b){if(!semEfeito(this.__capsulaMetodo)||levaSeed(this.__capsulaUrl,b)){avisar();throw new Error(msg);}return xs.apply(this,arguments);};" +
+        "if(navigator.sendBeacon)navigator.sendBeacon=function(){avisar();return false;};" +
+        "document.addEventListener('submit',function(e){e.preventDefault();avisar();},true);" +
+        "document.addEventListener('DOMContentLoaded',function(){" +
+          "var b=document.createElement('div');b.id='capsulaGuarda';b.setAttribute('role','status');" +
+          "b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#1e1b4b;color:#e0e7ff;font:13px system-ui,sans-serif;padding:9px 14px;text-align:center;transition:background .3s';" +
+          "b.textContent='✓ Interface oficial conferida · '+C.no+' · nó de outra pessoa: sua seed fica neste navegador. Arquivos cifrados só no seu próprio nó.';" +
+          "document.body.appendChild(b);});" +
+        "})();";
+    }
+
+    // Monta a página final a partir do index.html conferido, trocando cada
+    // arquivo externo pelo conteúdo conferido dele.
+    function montarPagina(indexHtml, textos, no, local, assinar) {
+      var guarda = "<script>" + scriptDeGuarda(no, local, assinar) + "</" + "script>";
+      var base = "<script>window.CAPSULA_API_BASE=" + JSON.stringify(no) + ";</" + "script>";
+
+      Object.keys(textos).forEach(function (k) {
+        if (/<\/(script|style)/i.test(textos[k]))
+          throw new Error(k + " contém uma sequência que não pode ser embutida com segurança");
+      });
+
+      var html = indexHtml.replace(/<head([^>]*)>/i, function (t) { return t + guarda; });
+      if (html.indexOf(guarda) < 0) throw new Error("index.html sem <head>");
+
+      html = html.replace(/<link\b[^>]*>/gi, function (tag) {
+        if (!/\brel\s*=\s*["']?stylesheet/i.test(tag)) return tag;
+        var href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag);
+        var rel = href && caminhoRelativo(href[1]);
+        if (!rel) return tag;
+        return "<style>" + textos[rel] + "</style>";
+      });
+
+      html = html.replace(/<script\b([^>]*)>\s*<\/script>/gi, function (tag, attrs) {
+        var src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs);
+        if (!src) return tag;
+        var rel = caminhoRelativo(src[1]);
+        // a base da API vem logo antes do código: o index.html tem um script que
+        // a define pelo endereço da página, e aqui a página é um arquivo local
+        return base + "<script>" + textos[rel] + "</" + "script>";
+      });
+
+      if (/<script\b[^>]*\bsrc\s*=/i.test(html))
+        throw new Error("sobrou um script que o verificador não conseguiu conferir");
+      return html;
+    }
+
+    return {
+      CHAVE_PUBLICA: CHAVE_PUBLICA, LIMITE_MANIFESTO: LIMITE_MANIFESTO, LIMITE_ARQUIVO: LIMITE_ARQUIVO,
+      canonico: canonico, suportaEd25519: suportaEd25519, verificarManifesto: verificarManifesto,
+      conferirArquivo: conferirArquivo, normalizarNo: normalizarNo, ehLocal: ehLocal,
+      recursosDoIndex: recursosDoIndex, montarPagina: montarPagina, scriptDeGuarda: scriptDeGuarda,
+      interpretarEndereco: interpretarEndereco
+    };
+  })();
+  // ==FIM NUCLEO==
+
+  if (typeof document === "undefined") { globalThis.__capsulaNucleo = nucleo; return; }
+
+  // ---------------------------------------------------------------------------
+  // Interface do verificador
+  // ---------------------------------------------------------------------------
+
+  var $ = function (id) { return document.getElementById(id); };
+  var CHAVE_RECENTES = "capsula_verificador_nos";
+
+  $("chave").textContent = nucleo.CHAVE_PUBLICA;
+
+  function lerRecentes() {
+    try { var v = JSON.parse(localStorage.getItem(CHAVE_RECENTES) || "[]"); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function lembrar(no) {
+    try {
+      var l = [no].concat(lerRecentes().filter(function (x) { return x !== no; })).slice(0, 6);
+      localStorage.setItem(CHAVE_RECENTES, JSON.stringify(l));
+    } catch (e) { /* sem armazenamento: tudo bem */ }
+  }
+
+  function desenharRecentes() {
+    var box = $("recentes");
+    box.textContent = "";
+    lerRecentes().forEach(function (no) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = no;
+      b.onclick = function () { $("no").value = no; atualizarModo(); };
+      box.appendChild(b);
+    });
+  }
+
+  function atualizarModo() {
+    var alvo = nucleo.interpretarEndereco($("no").value);
+    var el = $("modo");
+    if (!alvo) { el.innerHTML = "Endereço inválido. Use <b>http://host:porta</b> ou cole um link de assinatura."; return; }
+    var no = alvo.no;
+    el.innerHTML = (alvo.assinar ? "<b>Link de assinatura de documento.</b> A interface abre direto no documento. " : "") +
+      (nucleo.ehLocal(no)
+      ? "<b>Nó neste computador:</b> uso completo. A seed fica na sua máquina."
+      : "<b>Nó de outra pessoa:</b> login, loja, chat, moedas e assinatura por link funcionam: a seed fica neste navegador e cada operação vai assinada. Arquivos cifrados, só no seu próprio nó.");
+  }
+
+  function passo(texto) {
+    var li = document.createElement("li");
+    li.innerHTML = '<span class="i">…</span><span></span>';
+    li.lastChild.textContent = texto;
+    $("passos").appendChild(li);
+    return {
+      ok: function (detalhe) {
+        li.className = "ok"; li.firstChild.textContent = "✓";
+        if (detalhe) { var c = document.createElement("code"); c.textContent = " " + detalhe; li.lastChild.appendChild(c); }
+      },
+      erro: function () { li.className = "erro"; li.firstChild.textContent = "✕"; }
+    };
+  }
+
+  function baixar(url, limite) {
+    return fetch(url, { cache: "no-store", credentials: "omit", redirect: "error" }).then(function (r) {
+      if (!r.ok) throw new Error("o nó respondeu " + r.status + " para " + url);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      if (buf.byteLength > limite) throw new Error("arquivo grande demais: " + url);
+      return buf;
+    }, function (e) {
+      if (e && /respondeu|grande/.test(e.message)) throw e;
+      throw new Error("não consegui falar com o nó (" + url + "). Ele está ligado?");
+    });
+  }
+
+  function falhar(etapa, erro) {
+    if (etapa) etapa.erro();
+    $("falhaMotivo").textContent = erro && erro.message ? erro.message : String(erro);
+    $("falha").style.display = "block";
+    $("ir").disabled = false;
+  }
+
+  function verificarEAbrir() {
+    $("passos").textContent = "";
+    $("falha").style.display = "none";
+    var alvo = nucleo.interpretarEndereco($("no").value);
+    if (!alvo) return falhar(null, new Error("Endereço inválido. Use http://host:porta ou um link de assinatura."));
+    var no = alvo.no;
+    var local = nucleo.ehLocal(no);
+    $("ir").disabled = true;
+
+    var etapa = passo("Navegador consegue conferir assinaturas Ed25519");
+    var manifesto;
+    nucleo.suportaEd25519().then(function (sim) {
+      if (!sim) throw new Error("Este navegador não confere assinaturas Ed25519. Atualize o Chrome, Edge, Firefox ou Safari.");
+      etapa.ok();
+      etapa = passo("Manifesto assinado pelo projeto");
+      return baixar(no + "/frontend.manifest.json", nucleo.LIMITE_MANIFESTO);
+    }).then(function (buf) {
+      return nucleo.verificarManifesto(new TextDecoder().decode(buf));
+    }).then(function (m) {
+      manifesto = m;
+      etapa.ok(m.hash_do_conjunto.slice(0, 16) + "…");
+      etapa = passo("index.html");
+      return baixar(no + "/index.html", nucleo.LIMITE_ARQUIVO)
+        .then(function (buf) { return nucleo.conferirArquivo(manifesto, "index.html", buf); });
+    }).then(function (indexHtml) {
+      etapa.ok();
+      var rec = nucleo.recursosDoIndex(indexHtml);
+      var textos = {};
+      var cadeia = Promise.resolve();
+      rec.estilos.concat(rec.scripts).forEach(function (caminho) {
+        cadeia = cadeia.then(function () {
+          etapa = passo(caminho);
+          return baixar(no + "/" + caminho, nucleo.LIMITE_ARQUIVO)
+            .then(function (buf) { return nucleo.conferirArquivo(manifesto, caminho, buf); })
+            .then(function (t) { textos[caminho] = t; etapa.ok(); });
+        });
+      });
+      return cadeia.then(function () { return nucleo.montarPagina(indexHtml, textos, no, local, alvo.assinar); });
+    }).then(function (html) {
+      lembrar(no);
+      passo(local ? "Abrindo com uso completo" : "Abrindo: seed só neste navegador").ok();
+      setTimeout(function () {
+        document.open();
+        document.write(html);
+        document.close();
+      }, 400);
+    }).catch(function (e) { falhar(etapa, e); });
+  }
+
+  $("ir").onclick = verificarEAbrir;
+  $("no").addEventListener("input", atualizarModo);
+  $("no").addEventListener("keydown", function (e) { if (e.key === "Enter") verificarEAbrir(); });
+  desenharRecentes();
+  var ultimo = lerRecentes()[0];
+  if (ultimo) $("no").value = ultimo;
+  atualizarModo();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "template_id": "service",
+  "name": "Prestação de Serviço (com Escrow)",
+  "roles": ["client", "provider"],
+  "required_signatures": ["client", "provider"],
+  "escrow": {
+    "token": "CEDUCOIN",
+    "required": true
+  },
+  "params_schema": {
+    "title": {"type": "string", "required": true},
+    "amount": {"type": "int", "required": true},
+    "deadline_acceptance_ts": {"type": "number", "required": false}
+  }
+}

@@ -1,0 +1,87 @@
+# Codemagic do app Capsula (carteira). Projeto SEPARADO dos outros apps: usa a
+# mesma conta da Apple, mas identificador, certificado, perfil e variáveis próprios.
+#
+# Acesso à Apple: integração de time "3Tap API" (a chave da App Store Connect que
+# já está no Codemagic; é da conta, não do app). Ela preenche sozinha
+# APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER e APP_STORE_CONNECT_PRIVATE_KEY.
+# Grupo de variáveis "capsula_appstore" (só deste app, como segredo):
+#   CERTIFICATE_PRIVATE_KEY (chave RSA do certificado de distribuição do Capsula)
+# O endereço do nó que já vem preenchido no app fica em apps/ios-native/project.yml (CAPSULA_NO).
+
+definitions:
+  ambiente: &ambiente
+    xcode: latest
+    vars:
+      BUNDLE_ID: app.capsula.carteira
+  preparar: &preparar
+    name: Gerar o projeto do Xcode (XcodeGen)
+    script: |
+      brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      cd apps/ios-native && xcodegen generate
+  nucleo: &nucleo
+    name: Testes do núcleo (assinatura conferida com os vetores do nó)
+    script: cd apps/ios-native/CapsulaCore && swift test -c release -Xswiftc -enable-testing
+
+workflows:
+  # Teste de telas no simulador. Não assina e não manda nada para a Apple.
+  capsula-ios-robo:
+    name: Capsula iOS - robô de telas
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: .
+    environment: *ambiente
+    scripts:
+      - *nucleo
+      - *preparar
+      - name: Robô de telas no simulador
+        script: |
+          cd apps/ios-native
+          # O aparelho muda a cada Xcode: pega o primeiro iPhone que a máquina tiver.
+          APARELHO=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+( Pro)?" | head -1)
+          echo "Simulador: $APARELHO"
+          set +e
+          xcode-project run-tests --project Capsula.xcodeproj --scheme Capsula --device "$APARELHO"
+          CODIGO=$?
+          if [ $CODIGO -ne 0 ]; then
+            grep -hE "error:|XCTAssert|failed" /tmp/xcodebuild_logs/*.log 2>/dev/null | sort -u | head -150
+          fi
+          exit $CODIGO
+        test_report: apps/ios-native/build/ios/test/*.xml
+    artifacts:
+      - apps/ios-native/build/ios/test/**
+
+  # Monta, assina e manda para o TestFlight.
+  capsula-ios-testflight:
+    name: Capsula iOS - TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: 3Tap API
+    environment:
+      <<: *ambiente
+      groups: [capsula_appstore]
+    scripts:
+      - *nucleo
+      - *preparar
+      - name: Assinatura (certificado e perfil do Capsula)
+        script: |
+          keychain initialize
+          # registra o identificador do Capsula na Apple, se ainda não existir
+          if ! app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier --json | grep -q '"identifier"'; then
+            app-store-connect bundle-ids create "$BUNDLE_ID" --name "Capsula Carteira" --platform IOS
+          fi
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          cd apps/ios-native && xcode-project use-profiles
+      - name: Montar o .ipa
+        script: |
+          cd apps/ios-native
+          xcode-project build-ipa --project Capsula.xcodeproj --scheme Capsula \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+    artifacts:
+      - apps/ios-native/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

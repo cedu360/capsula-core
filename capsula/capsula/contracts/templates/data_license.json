@@ -1,0 +1,24 @@
+{
+  "template_id": "data_license",
+  "name": "Licença de Dado (com Prazo)",
+  "description": "Licença de uso de dado/arquivo por prazo determinado. Após concessão, o contrato permanece ativo até expirar (expiry_ts). Pagamento liberado ao licenciante na confirmação.",
+  "roles": ["licensor", "licensee"],
+  "required_signatures": ["licensor", "licensee"],
+  "escrow": {
+    "token": "CEDUCOIN",
+    "required": true
+  },
+  "flow": [
+    "awaiting_signatures → (ambos assinam) → awaiting_funds",
+    "awaiting_funds → (licensee deposita) → awaiting_access_grant",
+    "awaiting_access_grant → (licensor concede licença) → active",
+    "active → (expiry_ts vence) → expired"
+  ],
+  "params_schema": {
+    "title":       {"type": "string", "required": true,  "label": "Título da licença"},
+    "amount":      {"type": "int",    "required": true,  "label": "Valor em CEDUCOIN"},
+    "bid":         {"type": "string", "required": false, "label": "BID do arquivo licenciado"},
+    "expiry_ts":   {"type": "number", "required": false, "label": "Validade (Unix timestamp)"},
+    "description": {"type": "string", "required": false, "label": "Descrição"}
+  }
+}

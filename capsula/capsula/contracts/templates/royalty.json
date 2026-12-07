@@ -1,0 +1,17 @@
+{
+  "template_id": "royalty",
+  "name": "Distribuição de Royalties",
+  "description": "Contrato perpétuo de distribuição de royalties entre criador e distribuidor. A cada revenda, o distribuidor registra ROYALTY_DISTRIBUTED com o valor repassado ao criador.",
+  "roles": ["creator", "distributor"],
+  "required_signatures": ["creator", "distributor"],
+  "escrow": null,
+  "flow": [
+    "awaiting_signatures → (ambos assinam) → active",
+    "active → (distribuidor registra royalty) → active (perpétuo)"
+  ],
+  "params_schema": {
+    "title":           {"type": "string", "required": true,  "label": "Título / obra"},
+    "royalty_percent": {"type": "number", "required": true,  "label": "Percentual de royalty (%)"},
+    "description":     {"type": "string", "required": false, "label": "Descrição da obra"}
+  }
+}

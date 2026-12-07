@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Hook pre-commit do Capsula.
+#
+# Valida o que está SENDO COMMITADO (conteúdo do índice, não o disco), para
+# impedir que código quebrado chegue ao repositório — foi assim que o
+# redesign do frontend apagou funções e derrubou a página inteira.
+#
+# Checagens:
+#   1. JS  (.js)          -> node --check  (erro de sintaxe = commit barrado)
+#   2. Python (.py)       -> compileall    (idem)
+#   3. HTML (.html)       -> <script> inline sem src passa por node --check
+#   4. index.html         -> avisa se voltou a ter <style>/<script> gigante inline
+#
+# Instalar:  bash scripts/hooks/install.sh
+# Pular (emergência):  git commit --no-verify
+
+set -uo pipefail
+
+FALHAS=0
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+vermelho() { printf '\033[31m%s\033[0m\n' "$1"; }
+verde()    { printf '\033[32m%s\033[0m\n' "$1"; }
+amarelo()  { printf '\033[33m%s\033[0m\n' "$1"; }
+
+# arquivos staged (adicionados/copiados/modificados/renomeados)
+ARQUIVOS="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -z "$ARQUIVOS" ] && exit 0
+
+TEM_NODE=0
+command -v node >/dev/null 2>&1 && TEM_NODE=1
+TEM_PY=0
+command -v python >/dev/null 2>&1 && TEM_PY=1
+
+echo "── pre-commit: validando o que vai ser commitado ──"
+
+while IFS= read -r arq; do
+  [ -z "$arq" ] && continue
+  case "$arq" in
+    *.js)
+      [ "$TEM_NODE" -eq 0 ] && { amarelo "  ~ $arq (node não encontrado, pulando)"; continue; }
+      dest="$TMP/$(echo "$arq" | tr '/' '_')"
+      git show ":$arq" > "$dest" 2>/dev/null || continue
+      if node --check "$dest" 2>"$TMP/err"; then
+        verde "  ✓ $arq"
+      else
+        vermelho "  ✗ $arq — erro de sintaxe JS:"
+        sed 's/^/      /' "$TMP/err" | head -8
+        FALHAS=$((FALHAS+1))
+      fi
+      ;;
+    *.py)
+      [ "$TEM_PY" -eq 0 ] && continue
+      dest="$TMP/$(echo "$arq" | tr '/' '_')"
+      git show ":$arq" > "$dest" 2>/dev/null || continue
+      if python -c "import sys,py_compile; py_compile.compile(sys.argv[1], doraise=True)" "$dest" 2>"$TMP/err"; then
+        verde "  ✓ $arq"
+      else
+        vermelho "  ✗ $arq — erro de sintaxe Python:"
+        sed 's/^/      /' "$TMP/err" | tail -6
+        FALHAS=$((FALHAS+1))
+      fi
+      ;;
+    *.html)
+      dest="$TMP/$(echo "$arq" | tr '/' '_').html"
+      git show ":$arq" > "$dest" 2>/dev/null || continue
+
+      # 4. alerta de regressão: HTML voltando a virar monolito
+      if [ "$TEM_PY" -eq 1 ]; then
+        python - "$dest" "$arq" <<'PYEOF'
+import re, sys
+p, nome = sys.argv[1], sys.argv[2]
+h = open(p, encoding="utf-8", errors="replace").read()
+css = sum(len(m.group(1).split("\n")) for m in re.finditer(r"<style[^>]*>(.*?)</style>", h, re.S))
+js  = sum(len(m.group(1).split("\n")) for m in re.finditer(r"<script(?![^>]*src=)[^>]*>(.*?)</script>", h, re.S))
+if css > 200:
+    print(f"\033[33m  ~ {nome}: {css} linhas de CSS inline — considere styles.css\033[0m")
+if js > 200:
+    print(f"\033[33m  ~ {nome}: {js} linhas de JS inline — considere app.js\033[0m")
+PYEOF
+      fi
+
+      # 3. valida cada <script> inline
+      if [ "$TEM_NODE" -eq 1 ] && [ "$TEM_PY" -eq 1 ]; then
+        python - "$dest" "$TMP" <<'PYEOF'
+import re, sys, os
+p, tmp = sys.argv[1], sys.argv[2]
+h = open(p, encoding="utf-8", errors="replace").read()
+for i, m in enumerate(re.finditer(r"<script(?![^>]*src=)[^>]*>(.*?)</script>", h, re.S)):
+    open(os.path.join(tmp, f"inline_{i}.js"), "w", encoding="utf-8").write(m.group(1))
+PYEOF
+        erro_html=0
+        for f in "$TMP"/inline_*.js; do
+          [ -e "$f" ] || continue
+          if ! node --check "$f" 2>"$TMP/err"; then
+            vermelho "  ✗ $arq — <script> inline com erro de sintaxe:"
+            sed 's/^/      /' "$TMP/err" | head -8
+            erro_html=1
+          fi
+          rm -f "$f"
+        done
+        if [ "$erro_html" -eq 1 ]; then
+          FALHAS=$((FALHAS+1))
+        else
+          verde "  ✓ $arq"
+        fi
+      fi
+      ;;
+  esac
+done <<< "$ARQUIVOS"
+
+if [ "$FALHAS" -gt 0 ]; then
+  echo
+  vermelho "COMMIT BARRADO: $FALHAS arquivo(s) com erro de sintaxe."
+  echo "Corrija e tente de novo. (Emergência: git commit --no-verify)"
+  exit 1
+fi
+
+echo "── tudo certo ──"
+exit 0

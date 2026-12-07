@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Capsula: cápsula protetora encapsulando a matriz 3x3 de 9 reinos (zona segura 72dp do adaptive icon 108dp) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Casca externa da cápsula -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#5A8BFF"
+        android:strokeWidth="4.6"
+        android:pathData="M54,28 A18,18 0 0 1 72,46 V62 A18,18 0 0 1 54,80 A18,18 0 0 1 36,62 V46 A18,18 0 0 1 54,28 Z" />
+
+    <!-- Linhas sutis da grade 3x3 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#665A8BFF"
+        android:strokeWidth="0.7"
+        android:pathData="M45.5,45.5 H62.5 M45.5,54 H62.5 M45.5,62.5 H62.5 M45.5,45.5 V62.5 M54,45.5 V62.5 M62.5,45.5 V62.5" />
+
+    <!-- Brilho central do 5º reino -->
+    <path
+        android:fillColor="#388CE8FF"
+        android:pathData="M54,47 A7,7 0 1 1 53.99,47 Z" />
+
+    <!-- 9 nós em matriz 3x3 (losangos-estrela) -->
+    <!-- Linha 1 -->
+    <path android:fillColor="#4D7CFE" android:pathData="M45.5,42.5 L48.5,45.5 L45.5,48.5 L42.5,45.5 Z" />
+    <path android:fillColor="#3F70FF" android:pathData="M54,42.5 L57,45.5 L54,48.5 L51,45.5 Z" />
+    <path android:fillColor="#4C82FF" android:pathData="M62.5,42.5 L65.5,45.5 L62.5,48.5 L59.5,45.5 Z" />
+    <!-- Linha 2 -->
+    <path android:fillColor="#3B68F5" android:pathData="M45.5,51 L48.5,54 L45.5,57 L42.5,54 Z" />
+    <path android:fillColor="#E6FBFF" android:pathData="M54,50.5 L57.5,54 L54,57.5 L50.5,54 Z" />
+    <path android:fillColor="#8CB8FF" android:pathData="M62.5,51 L65.5,54 L62.5,57 L59.5,54 Z" />
+    <!-- Linha 3 -->
+    <path android:fillColor="#5E92FF" android:pathData="M45.5,59.5 L48.5,62.5 L45.5,65.5 L42.5,62.5 Z" />
+    <path android:fillColor="#73A3FF" android:pathData="M54,59.5 L57,62.5 L54,65.5 L51,62.5 Z" />
+    <path android:fillColor="#93C0FF" android:pathData="M62.5,59.5 L65.5,62.5 L62.5,65.5 L59.5,62.5 Z" />
+</vector>

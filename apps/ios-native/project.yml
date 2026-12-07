@@ -1,0 +1,62 @@
+# Projeto do Xcode gerado pelo XcodeGen: `xcodegen generate` nesta pasta.
+# O .xcodeproj não entra no repositório.
+name: Capsula
+options:
+  bundleIdPrefix: app.capsula
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""          # o Codemagic preenche pela assinatura
+    CAPSULA_NO: "https:/$()/no-capsula-production.up.railway.app"   # nó da rede de teste ($() evita o // virar comentário)
+packages:
+  CapsulaCore:
+    path: CapsulaCore
+targets:
+  Capsula:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: CapsulaCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.capsula.carteira
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Capsula
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: Fundo
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Uma foto tirada na hora é misturada ao sorteio da carteira nova. Ela não é guardada nem enviada.
+        CapsulaNo: $(CAPSULA_NO)       # endereço do nó que já vem preenchido
+  CapsulaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Capsula
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.capsula.carteira.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Capsula:
+    build:
+      targets:
+        Capsula: all
+        CapsulaUITests: [test]
+    test:
+      targets: [CapsulaUITests]
+    archive:
+      config: Release

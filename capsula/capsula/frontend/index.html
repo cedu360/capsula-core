@@ -1,0 +1,2033 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8" />
+  <script>
+    // API base: quem serviu esta página é o nó, e é com ele que a interface fala
+    // — seja localhost, o IP do PC na rede, um túnel ou um domínio. Antes, todo
+    // host que não fosse localhost era mandado para api.capsuleos.com: abrir o
+    // nó pelo endereço dele (de outro computador, de um link) dava "não foi
+    // possível conectar na API".
+    // O verificador define window.CAPSULA_API_BASE antes do código e manda nela.
+    // Para forçar manualmente: window.CAPSULA_API_BASE = 'http://127.0.0.1:8000'
+    (function () {
+      if (window.CAPSULA_API_BASE) return;
+      var origem = location.origin;
+      // file:// não tem nó por trás; aí só resta a API pública do projeto
+      window.CAPSULA_API_BASE = /^https?:/i.test(origem) ? origem : 'https://api.capsuleos.com';
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Capsula: rede de teste com moeda própria, a CEDUCOIN. Carteira de 24 palavras e assinatura feita só com mistura." />
+  <title>Capsula · moeda e carteira</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- ?v= muda a URL a cada versão: o navegador é obrigado a buscar o arquivo
+       novo em vez de reaproveitar o antigo do cache. Suba o número ao alterar
+       styles.css ou app.js. -->
+  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="site.css?v=1">
+</head>
+
+<body>
+
+  <script>if (/^#painel/.test(location.hash)) document.body.classList.add('modo-painel');</script>
+
+  <header class="site-header">
+    <a class="brand" href="./" onclick="event.preventDefault(); voltarEntrada()" aria-label="Capsula, página inicial">
+      <div class="brand-logo"><img src="logo.svg" alt="" /></div>
+      <div>
+        <div class="brand-name">Capsula</div>
+        <div class="brand-sub">Matriz de 9 Reinos · rede de teste</div>
+      </div>
+    </a>
+    <nav class="cx-nav cx-so-entrada" aria-label="Seções do site">
+      <a href="#como">Como funciona</a>
+      <a href="carteira.html">A carteira por dentro</a>
+      <a href="#no">Ser um nó</a>
+      <a href="#app">App</a>
+    </nav>
+    <div class="cx-topo-acoes">
+      <div id="headerWalletPill" class="api-pill cx-so-painel" style="display:none;background:rgba(90,139,255,0.12);border-color:rgba(90,139,255,0.38);color:#f0f4ff;">
+        <span style="width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;"></span>
+        <span id="headerWalletAddr" style="font-family:var(--font-mono);font-size:12px;font-weight:600;">CAPS...</span>
+        <span id="headerWalletBal" style="background:rgba(140,232,255,0.14);color:var(--accent-bright);padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">0 CEDU</span>
+      </div>
+      <div class="api-pill cx-so-painel" id="apiStatus">
+        <span id="apiDot"></span>
+        <span id="apiStatusText">API: …</span>
+      </div>
+      <button type="button" class="cx-btn cx-btn-linha cx-btn-p cx-so-painel" onclick="voltarEntrada()">Início</button>
+      <button type="button" class="cx-btn cx-btn-cheio cx-btn-p cx-so-entrada" onclick="abrirPainel('wallet')">Abrir carteira</button>
+    </div>
+  </header>
+
+  <!-- ===== ENTRADA ===== -->
+  <div id="entrada">
+    <main>
+
+      <section class="cx-abre" id="inicio">
+        <div class="cx-dentro">
+          <div>
+            <div class="cx-selo"><i></i> Versão beta · rede de teste</div>
+            <h1 class="cx-h1">Uma moeda com assinatura própria, guardada em <em>24 palavras.</em></h1>
+            <p class="cx-lide">A Capsula é uma rede com moeda própria, a CEDUCOIN. Cada transação é assinada só com
+              mistura SHAKE-256, sem curva elíptica, no desenho do SLH-DSA, o padrão pós-quântico de assinatura do
+              NIST. A chave nasce no seu aparelho e nunca sai dele.</p>
+            <div class="cx-acoes">
+              <button type="button" class="cx-btn cx-btn-cheio" onclick="abrirPainel('wallet')">Abrir carteira</button>
+              <a class="cx-btn cx-btn-linha" href="carteira.html">Como a carteira funciona</a>
+            </div>
+            <p class="cx-abre-nota">Também no celular: <a href="#app">app para Android</a>.</p>
+          </div>
+
+          <aside class="cx-rede" id="rede" aria-label="Rede ao vivo">
+            <div class="cx-rede-topo">
+              <span class="cx-vivo" id="cxVivo"><i></i><span id="cxVivoTexto">consultando a rede</span></span>
+              <img src="logo.svg" alt="" />
+            </div>
+            <div class="cx-rede-altura">Bloco atual<strong id="cxAltura">…</strong></div>
+            <dl>
+              <div><dt>Rede</dt><dd id="cxRedeNome">…</dd></div>
+              <div><dt>Validadores</dt><dd id="cxValidadores">…</dd></div>
+              <div><dt>Nós registrados</dt><dd id="cxNos">…</dd></div>
+              <div><dt>Na fila para o próximo bloco</dt><dd id="cxPendentes">…</dd></div>
+            </dl>
+            <button type="button" class="cx-btn cx-btn-linha cx-btn-p" onclick="abrirPainel('explorer')">Ver os blocos</button>
+          </aside>
+        </div>
+      </section>
+
+      <section class="cx-numeros" aria-label="A assinatura em números">
+        <div class="cx-dentro">
+          <div class="cx-numero"><b>24</b><span>palavras guardam a carteira inteira</span></div>
+          <div class="cx-numero"><b>32 bytes</b><span>é o tamanho da chave pública</span></div>
+          <div class="cx-numero"><b>49.925 bytes</b><span>tem cada assinatura, no nível forte</span></div>
+          <div class="cx-numero"><b>0</b><span>contadores: nada para lembrar entre uma assinatura e outra</span></div>
+        </div>
+      </section>
+
+      <section class="cx-faixa" id="como">
+        <div class="cx-dentro">
+          <div class="cx-olho">Como funciona</div>
+          <h2 class="cx-h2">Das 24 palavras ao endereço, só por mistura.</h2>
+          <p class="cx-lide">Nenhum passo usa multiplicação de números grandes nem curva. Cada resultado é a mistura
+            do anterior, e mistura não tem caminho de volta.</p>
+          <div class="cx-caminho">
+            <div class="cx-etapa">
+              <span class="cx-marca seg">secreto</span>
+              <h3>24 palavras</h3>
+              <p>O aparelho sorteia 256 bits e escreve como 24 palavras. É a única coisa que você guarda.</p>
+            </div>
+            <div class="cx-etapa">
+              <span class="cx-marca seg">secreto</span>
+              <h3>A semente</h3>
+              <p>Das palavras saem 32 bytes. Deles saem, quando preciso, todos os números secretos da chave.</p>
+            </div>
+            <div class="cx-etapa">
+              <span class="cx-marca pub">público</span>
+              <h3>A árvore de pais e filhos</h3>
+              <p>Os segredos viram correntes, as correntes viram folhas, e as folhas se juntam de duas em duas até o topo.</p>
+            </div>
+            <div class="cx-etapa">
+              <span class="cx-marca pub">público</span>
+              <h3>Chave pública e endereço</h3>
+              <p>O topo vira a chave pública de 32 bytes, e dela sai o endereço para receber moedas.</p>
+              <code>CAPS + 40 caracteres</code>
+            </div>
+          </div>
+          <div class="cx-depois">
+            <a class="cx-btn cx-btn-linha" href="carteira.html">Ver os 10 passos, com figuras</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="cx-faixa" id="hoje">
+        <div class="cx-dentro">
+          <div class="cx-olho">O que já funciona</div>
+          <h2 class="cx-h2">Quatro coisas, prontas para testar.</h2>
+          <div class="cx-grade4">
+            <button type="button" class="cx-cartao-acao" onclick="abrirPainel('wallet')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2z"/><path d="M16.5 14h.01"/></svg>
+              <span><strong class="cx-t">Carteira</strong><span class="cx-d">Crie uma carteira nova ou entre com as suas palavras. Tudo é calculado no navegador.</span><span class="cx-ir">Abrir carteira</span></span>
+            </button>
+            <button type="button" class="cx-cartao-acao" onclick="abrirPainel('wallet')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/><path d="M18 7l-3 3"/><path d="M6 17l3-3"/></svg>
+              <span><strong class="cx-t">Enviar e receber</strong><span class="cx-d">Peça moedas de teste, mande para outro endereço e veja o saldo mudar quando o bloco fecha.</span><span class="cx-ir">Fazer um envio</span></span>
+            </button>
+            <button type="button" class="cx-cartao-acao" onclick="abrirPainel('chat')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span><strong class="cx-t">Mensagens</strong><span class="cx-d">Mensagens cifradas de uma carteira para outra, apagadas do nó assim que são lidas.</span><span class="cx-ir">Abrir mensagens</span></span>
+            </button>
+            <button type="button" class="cx-cartao-acao" onclick="abrirPainel('explorer')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <span><strong class="cx-t">Blocos</strong><span class="cx-d">Todo bloco e toda transação ficam à vista. Qualquer pessoa pode conferir a cadeia inteira.</span><span class="cx-ir">Explorar a rede</span></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="cx-faixa cx-no" id="no">
+        <div class="cx-dentro">
+          <div>
+            <div class="cx-olho">Ser um nó</div>
+            <h2 class="cx-h2">A rede é de quem roda um nó.</h2>
+            <p class="cx-lide">Uma rede não deve depender de uma máquina só. Um nó guarda a sua parte dos dados,
+              responde aos desafios da rede e ajuda a manter tudo no ar. Outras pessoas rodando nós é o que faz a
+              Capsula ser uma rede de verdade.</p>
+            <div class="cx-no-estado">
+              <div class="cx-ficha"><b id="cxNoValidadores">…</b><span>validadores hoje</span></div>
+              <div class="cx-ficha"><b id="cxNoNos">…</b><span>nós registrados</span></div>
+              <div class="cx-ficha"><b>4</b><span>validadores é a meta</span></div>
+            </div>
+            <p class="cx-obs">Validador é o nó que fecha os blocos. Com quatro, de pessoas diferentes, nenhum decide sozinho.</p>
+            <div class="cx-acoes">
+              <button type="button" class="cx-btn cx-btn-cheio" onclick="abrirSerNo()">Registrar meu nó</button>
+              <button type="button" class="cx-btn cx-btn-linha" onclick="abrirPainel('node')">Ver os nós da rede</button>
+            </div>
+          </div>
+          <div>
+            <ol class="cx-passos">
+              <li><div><h3>Tenha uma carteira</h3><p>O nó precisa de um endereço CAPS para receber as moedas de teste das provas que responder.</p></div></li>
+              <li><div><h3>Deixe o programa do nó ligado</h3><p>Ele roda num computador ou servidor com Python, usa o espaço em disco que você escolher e fala com esta rede.</p></div></li>
+              <li><div><h3>Registre o nó</h3><p>Informe o endereço público do seu nó e o da sua carteira. A rede passa a enviar desafios para ele.</p></div></li>
+            </ol>
+            <p class="cx-obs">Nesta fase de teste o programa do nó é entregue a quem vai participar. Ainda não há download aberto.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="cx-faixa cx-app" id="app">
+        <div class="cx-dentro">
+          <div>
+            <div class="cx-olho">App</div>
+            <h2 class="cx-h2">A mesma carteira, no celular.</h2>
+            <p class="cx-lide">O app faz as mesmas contas do site, no próprio aparelho: cria as 24 palavras, mostra o
+              saldo, assina os envios, troca mensagens entre carteiras e mostra os blocos da rede. Uma carteira
+              criada aqui abre lá, e a de lá abre aqui.</p>
+            <p class="cx-obs">iPhone: em teste interno pelo TestFlight.</p>
+          </div>
+          <div class="cx-app-caixa">
+            <h3>Carteira para Android, versão 0.2.0 beta, na rede de teste.</h3>
+            <p>O Android vai pedir para permitir a instalação fora da loja. Quem já tem a versão anterior instala esta
+              por cima. Esta versão usa uma chave de teste:
+              quando sair a definitiva, será preciso desinstalar e instalar de novo, e a carteira volta com as suas 24 palavras.</p>
+            <a class="cx-btn cx-btn-cheio btn-apk" href="/baixar/capsula-carteira.apk" download="capsula-carteira.apk">Baixar para Android (APK)</a>
+            <span class="hero-apk-sha">SHA-256: 2818db44a71bf26b0a7ca90a868ab76c3f036ed31803c63b68b3e47fd590f89c</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="cx-faixa cx-pe" id="estado">
+        <div class="cx-dentro">
+          <div>
+            <h3>Em que pé está</h3>
+            <ul>
+              <li>É uma rede de teste: as moedas servem para experimentar e não têm valor.</li>
+              <li>A assinatura segue o desenho da família SPHINCS+, padronizada pelo NIST como SLH-DSA (FIPS 205), com formato próprio. Não é o padrão, e o código ainda não passou por revisão de especialista.</li>
+              <li>As mensagens entre carteiras são trancadas pela chave de trancar da Capsula (matriz com ruído, nível 640, trocada a cada 7 dias), no lugar do X25519. É um estudo próprio, ainda sem revisão de especialista.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>O que vem depois</h3>
+            <ul>
+              <li>Mais validadores, de pessoas diferentes.</li>
+              <li>Transações mais leves na cadeia.</li>
+              <li>A tríade: uma carteira guardada em três partes, em que duas bastam para assinar.</li>
+              <li>Documentos, contratos e loja voltam ao site quando a base estiver firme.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  <footer class="cx-rodape">
+    <div class="cx-dentro">
+      <span>Capsula · versão beta, na rede de teste</span>
+      <nav aria-label="Rodapé">
+        <a href="carteira.html">Como a carteira funciona</a>
+        <button type="button" onclick="abrirPainel('explorer')">Blocos</button>
+        <a href="#no">Ser um nó</a>
+        <a href="https://cedu360.github.io/capsula-key/" target="_blank" rel="noopener">Página do estudo no GitHub</a>
+      </nav>
+    </div>
+  </footer>
+  </div><!-- /entrada -->
+
+  <!-- ===== PAINEL ===== -->
+  <div class="dashboard-wrap" id="painel">
+
+    <aside class="sidebar">
+      <div class="sidebar-label">Carteira</div>
+      <button class="sidebar-btn" data-tabbtn="wallet" onclick="abrirPainel('wallet')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        Minha carteira
+      </button>
+      <button class="sidebar-btn" data-tabbtn="chat" onclick="abrirPainel('chat')" id="chatSidebarBtn" style="position:relative;">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        Mensagens
+        <span id="chatBadge" style="display:none;position:absolute;top:4px;right:8px;background:#5a8bff;color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:1px 6px;min-width:16px;text-align:center;"></span>
+      </button>
+      <div class="sidebar-label">Rede</div>
+      <button class="sidebar-btn" data-tabbtn="explorer" onclick="abrirPainel('explorer')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        Blocos
+      </button>
+      <button class="sidebar-btn" data-tabbtn="node" onclick="abrirPainel('node')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+        Nós da rede
+      </button>
+      <div class="cx-sep"></div>
+      <a class="sidebar-btn" href="carteira.html">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        Como funciona
+      </a>
+      <button class="sidebar-btn" type="button" onclick="voltarEntrada()">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg>
+        Início
+      </button>
+      <!-- guardadas para depois: fora da vista, mas o código ainda conta com elas -->
+      <button class="sidebar-btn cx-futuro" data-tabbtn="files" onclick="showTab('files')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        Meus Documentos
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="sign" onclick="showTab('sign')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+        Assinar &amp; Validar
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="feed" onclick="showTab('feed'); feedCarregar()">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg>
+        Feed
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="loja" onclick="showTab('loja')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+        Loja
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="vender" onclick="showTab('vender')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Vender
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="compras" onclick="showTab('compras')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M9 14l2 2 4-4"></path></svg>
+        Minhas Compras
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="ledger" onclick="showTab('ledger')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+        Registro Imutável
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="market" onclick="showTab('market')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+        Mercado de Dados
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="contracts" onclick="showTab('contracts')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        Contratos Digitais
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="legal" onclick="showTab('legal')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"></path><path d="M3 7l9-4 9 4"></path><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7"></path></svg>
+        Identidade Legal
+      </button>
+      <button class="sidebar-btn cx-futuro" data-tabbtn="cases" onclick="showTab('cases')">
+        <svg class="sb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+        Processos/Cases
+      </button>
+    </aside>
+
+    <main class="main-content">
+      <div id="errGlobal" class="err" style="margin-bottom:14px;"></div>
+
+      <!-- WALLET TAB -->
+      <div data-tab="wallet">
+        <div class="grid">
+          <div class="card">
+            <div class="guide-box">
+              <h3>Sua carteira</h3>
+              <p>A carteira são 24 palavras, e elas ficam só com você. As chaves são calculadas neste aparelho: o nó recebe apenas a chave pública e as assinaturas.</p>
+              <ul>
+                <li><b>Entrar:</b> cole as suas 24 palavras (carteiras antigas têm 12).</li>
+                <li><b>Criar:</b> gere uma carteira nova e anote as palavras em papel.</li>
+                <li><b>Testar:</b> peça moedas de teste e faça um envio.</li>
+              </ul>
+              <p style="margin-top:8px;"><a href="carteira.html" style="color:var(--accent-bright);">Como a carteira funciona</a></p>
+            </div>
+            <div class="card-title">Entrar na carteira</div>
+            <div class="muted">Não existe senha nem cadastro. As 24 palavras geram a sua chave e o seu endereço.</div>
+            <div id="mnemonicSection">
+              <label>Suas palavras secretas (24, ou 12 em carteira antiga)</label>
+              <textarea id="mnemonic" placeholder="Cole aqui suas palavras..." autocomplete="off" autocapitalize="off"
+                spellcheck="false"></textarea>
+              <div class="row" style="margin-top:10px;">
+                <div>
+                  <label>Palavra de segurança extra (opcional)</label>
+                  <input id="passphrase" placeholder="Para segurança adicional" autocomplete="off" autocapitalize="off"
+                    spellcheck="false" />
+                </div>
+                <div class="actions">
+                  <button id="btnActivate" class="btn-primary">Entrar</button>
+                  <button id="btnList" class="btn-ghost btn-mini cx-futuro">Meus Arquivos</button>
+                  <button id="btnNewWallet" class="btn-ghost btn-mini" title="Criar uma carteira nova, com 24 palavras">Criar carteira nova</button>
+                </div>
+              </div>
+            </div>
+            <div id="cxPalavrasNovas" style="display:none;margin-top:16px;"></div>
+            <div id="walletKV" style="margin-top:16px;display:none;">
+              <div class="crypto-card-foil" style="background:linear-gradient(135deg, rgba(22,36,71,0.92) 0%, rgba(90,139,255,0.16) 55%, rgba(140,232,255,0.08) 100%); border:1px solid rgba(90,139,255,0.34); border-radius:18px; padding:22px; position:relative;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <span class="card-chip-badge"><img src="logo.svg" alt="" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px;" />CAPSULA SOBERANA</span>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span style="font-size:11px;color:var(--muted);letter-spacing:0.5px;">FP: <span id="fp" style="font-family:var(--font-mono);color:#fff;"></span></span>
+                    <button class="btn-mini btn-ghost" id="copyFp" style="padding:2px 8px !important;font-size:11px !important;">Copiar FP</button>
+                  </div>
+                </div>
+
+                <div style="margin-top:16px;">
+                  <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600;">Saldo Disponível</div>
+                  <div style="display:flex;align-items:baseline;gap:8px;">
+                    <div id="balCoin" style="font-size:36px;font-weight:800;letter-spacing:-1px;background:linear-gradient(135deg, #fff 40%, rgba(255,255,255,0.6));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">-</div>
+                    <span style="font-size:16px;font-weight:700;color:var(--accent);">CEDU</span>
+                  </div>
+                </div>
+
+                <div style="margin-top:16px;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                  <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);font-size:12px;color:rgba(255,255,255,0.9);" id="addr">-</div>
+                  <button class="btn-mini btn-ghost" id="copyAddr" style="flex-shrink:0;">Copiar Endereço</button>
+                </div>
+
+                <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+                  <button class="btn-primary btn-mini" id="btnShowTransfer" onclick="toggleTransferPanel()">⚡ Enviar CEDUCOIN</button>
+                  <button class="btn-ghost btn-mini" id="btnRefreshBalance">🔄 Atualizar Saldo</button>
+                  <button class="btn-ghost btn-mini" type="button" onclick="pedirMoedasDeTeste()">🎁 Pedir moedas de teste</button>
+                </div>
+              </div>
+
+              <div id="transferPanel"
+                style="display:none;margin-top:14px;padding:16px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,0.03);backdrop-filter:blur(8px);">
+                <h3 style="margin:0 0 12px;font-size:14px;font-weight:700;">Enviar CEDUCOIN</h3>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  <div><label>Endereço do destinatário</label><input id="transferTo"
+                      placeholder="CAPSxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" autocapitalize="off"
+                      spellcheck="false" /></div>
+                  <div><label>Quantidade (CEDUCOIN)</label><input id="transferAmount" type="number" min="0.0001"
+                      step="0.0001" placeholder="0.0000" /></div>
+                  <div class="actions" style="margin-top:4px;">
+                    <button class="btn-primary btn-mini" onclick="doTransfer()">Confirmar Envio</button>
+                    <button class="btn-ghost btn-mini" onclick="toggleTransferPanel()">Cancelar</button>
+                  </div>
+                  <div id="transferMsg" class="muted" style="font-size:13px;display:none;"></div>
+                </div>
+              </div>
+              <div class="cx-futuro" style="grid-column:1/-1;margin-top:6px;">
+                <details
+                  style="border:1px solid var(--border);border-radius:12px;padding:10px;background:rgba(255,255,255,0.02);">
+                  <summary class="muted" style="cursor:pointer;font-size:13px;">Airdrops &amp; Funding</summary>
+                  <div class="muted" style="margin-top:8px;font-size:12px;">Links públicos para comunidade (não
+                    relacionados à sua carteira Capsula).</div>
+                  <div style="margin-top:10px;">
+                    <div class="muted" style="font-size:12px;">Airdrops (BSC) — Wallet</div>
+                    <div style="margin-top:6px;"><code
+                        id="airdropWallet">0x3843E8C6a8c6eEd96e0E5a5f5bA14a7C90e7C478</code></div>
+                    <div class="actions" style="justify-content:flex-start;margin-top:8px;">
+                      <button class="btn-mini btn-ghost" id="copyAirdropWallet">Copiar</button>
+                      <a class="pill" href="https://bscscan.com/address/0x3843E8C6a8c6eEd96e0E5a5f5bA14a7C90e7C478"
+                        target="_blank" rel="noopener" style="text-decoration:none;">BscScan</a>
+                    </div>
+                  </div>
+                  <div style="margin-top:12px;">
+                    <div class="muted" style="font-size:12px;">CeduCoin — Contract</div>
+                    <div style="margin-top:6px;"><code
+                        id="ceducoinContract">0x3f09127dF9315a9Aa761070128ACD5dd09fB6dBe</code></div>
+                    <div class="actions" style="justify-content:flex-start;margin-top:8px;">
+                      <button class="btn-mini btn-ghost" id="copyCeducoin">Copiar</button>
+                      <a class="pill" href="https://bscscan.com/address/0x3f09127dF9315a9Aa761070128ACD5dd09fB6dBe"
+                        target="_blank" rel="noopener" style="text-decoration:none;">BscScan</a>
+                    </div>
+                  </div>
+                  <div style="margin-top:12px;">
+                    <div class="muted" style="font-size:12px;">Donate (BTC)</div>
+                    <div style="margin-top:6px;"><code id="donateBtc">bc1qwg3y39vwrqxf63x7vt60c8hpcndv9al8472jc6</code>
+                    </div>
+                    <div class="actions" style="justify-content:flex-start;margin-top:8px;">
+                      <button class="btn-mini btn-ghost" id="copyDonateBtc">Copiar</button>
+                      <a class="pill" href="bitcoin:bc1qwg3y39vwrqxf63x7vt60c8hpcndv9al8472jc6"
+                        style="text-decoration:none;">Abrir wallet</a>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <!-- ===== BARRA DE SESSÃO ATIVA ===== -->
+            <div id="sessionBar" style="display:none;margin-top:14px;padding:12px 16px;
+                 background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.22);
+                 border-radius:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="color:#34d399;font-size:13px;font-weight:600;">🔒 Sessão ativa</span>
+                  <span id="sessionLockLabel" style="font-size:11px;color:#6b7280;">Auto-lock em <span id="sessionLockTimer">30:00</span></span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn-mini btn-ghost" onclick="doShowSeed()" title="Mostra a seed por 10 segundos">👁 Ver seed</button>
+                  <button class="btn-mini btn-ghost" style="border-color:rgba(239,68,68,0.4);color:#f87171;" onclick="doLockSession()">🔓 Encerrar sessão</button>
+                </div>
+              </div>
+              <div style="margin-top:10px;height:3px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;">
+                <div id="lockProgressBar" style="height:100%;background:linear-gradient(90deg,#5a8bff,#8ce8ff);width:100%;transition:width 1s linear;border-radius:3px;"></div>
+              </div>
+            </div>
+
+            <!-- ===== MODAL VER SEED (10s) ===== -->
+            <div id="seedModal" style="display:none;position:fixed;inset:0;background:rgba(5,9,20,0.88);
+                 z-index:10000;align-items:center;justify-content:center;">
+              <div style="background:#111a33;border:1px solid rgba(90,139,255,0.38);border-radius:18px;
+                           padding:28px 32px;max-width:440px;width:90%;box-shadow:0 8px 40px rgba(0,0,0,0.55);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                  <div style="font-weight:700;font-size:15px;">🔐 Sua Seed (chave mestra)</div>
+                  <span id="seedModalTimer" style="font-size:13px;color:#f87171;font-weight:700;">10s</span>
+                </div>
+                <div style="background:rgba(90,139,255,0.10);border:1px solid rgba(90,139,255,0.30);border-radius:10px;
+                             padding:14px;font-family:monospace;font-size:14px;line-height:1.7;word-break:break-word;
+                             color:#e6fbff;user-select:all;" id="seedDisplay"></div>
+                <div class="muted" style="font-size:11px;margin-top:10px;">
+                  Não fotografe nem compartilhe. Esta janela fecha automaticamente em <span id="seedCountdownLabel">10</span>s.
+                </div>
+                <button class="btn" style="margin-top:14px;width:100%;" onclick="closeSeedModal()">Fechar agora</button>
+              </div>
+            </div>
+
+            <div id="err" class="err"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHAT TAB -->
+      <div data-tab="chat" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3 style="display:flex;align-items:center;gap:8px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              Mensagens Criptografadas (E2EE)
+            </h3>
+            <p>Comunicação cifrada ponta a ponta entre carteiras. As mensagens são <b>efêmeras</b>: destruídas automaticamente assim que lidas. Nenhuma conversa é gravada na blockchain.</p>
+            <ul>
+              <li>Trancadas pela chave de trancar da Capsula, com a matriz trocada a cada 7 dias, e AES-256-GCM. É um estudo, sem revisão de especialista.</li>
+              <li>Apenas o destinatário com a seed correta pode descriptografar.</li>
+              <li>Zero rastros no servidor ou na rede após a leitura.</li>
+            </ul>
+          </div>
+
+          <div id="chatOfflineNotice" class="err" style="display:none;margin-bottom:12px;">
+            Entre na sua carteira, na aba Minha carteira, para enviar e receber mensagens.
+          </div>
+
+          <!-- COMPOSE -->
+          <div style="background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:14px;padding:18px;">
+            <div class="card-title" style="margin-top:0;display:flex;align-items:center;gap:8px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              Enviar Mensagem Cifrada
+            </div>
+            <label>Endereço do destinatário</label>
+            <input id="chatToAddress" class="inp" placeholder="CAPSxxxxxxxxxxxxxxxx" style="margin-bottom:8px;" />
+            <label>Mensagem Privada</label>
+            <textarea id="chatMessage" class="inp" rows="3" maxlength="4096"
+              placeholder="Digite sua mensagem cifrada (máx 4096 caracteres)..."
+              style="resize:vertical;min-height:80px;"></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">
+              <button class="btn-primary btn-mini" onclick="chatSend()" style="display:inline-flex;align-items:center;gap:6px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                Enviar com Criptografia E2EE
+              </button>
+              <span id="chatSendStatus" style="font-size:12px;color:var(--green);display:none;"></span>
+            </div>
+          </div>
+
+          <!-- INBOX -->
+          <div style="margin-top:24px;border-top:1px solid rgba(255,255,255,0.07);padding-top:18px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="card-title" style="margin:0;display:flex;align-items:center;gap:6px;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
+                  Caixa de Entrada
+                </div>
+                <span id="chatInboxCount"
+                  style="background:rgba(90,139,255,0.16);border:1px solid rgba(90,139,255,0.35);border-radius:99px;font-size:11px;padding:2px 10px;color:var(--accent-bright);font-weight:600;">
+                  — mensagens
+                </span>
+              </div>
+              <button class="btn-primary btn-mini" onclick="chatLoadInbox()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+                Descriptografar &amp; Apagar
+              </button>
+            </div>
+            <div class="muted" style="font-size:12px;margin-bottom:12px;">
+              Cada mensagem recebida é aberta neste navegador, com a matriz que sai das suas 24 palavras, e apagada dos nós depois de lida.
+            </div>
+            <div id="chatMessages" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="muted" style="text-align:center;padding:24px 0;background:rgba(255,255,255,0.015);border:1px dashed var(--border);border-radius:12px;">
+                Nenhuma mensagem pendente.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEGAL TAB -->
+      <div data-tab="legal" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3>⚖️ Identidade Legal</h3>
+            <p>Vincule sua chave criptográfica a uma identidade real ou corporativa.</p>
+            <ul>
+              <li><b>Validar Perfil:</b> Envie documentos para verificação de identidade (DID).</li>
+              <li><b>Privacidade:</b> Você escolhe quais dados quer revelar e para quem.</li>
+            </ul>
+          </div>
+          <div class="card-title">Identidade Legal (ICP-Brasil)</div>
+          <div class="muted">Vincule seu certificado digital (e-CPF ou e-CNPJ) à sua conta Capsula. Isso adiciona
+            validade jurídica às suas assinaturas.</div>
+          <div class="row" style="margin-top:12px;gap:12px;flex-wrap:wrap;">
+            <div style="min-width:260px;flex:1;"><label>Nome ou razão social</label><input id="legalLabel"
+                placeholder="ex: Empresa XYZ / João Silva" /></div>
+            <div style="min-width:260px;flex:1;"><label>Certificado (.pfx/.p12)</label><input id="legalPfx" type="file"
+                accept=".pfx,.p12" /></div>
+            <div style="min-width:260px;flex:1;"><label>Senha do certificado</label><input id="legalPfxPass"
+                type="password" placeholder="(não é salva)" /></div>
+            <div class="actions" style="justify-content:flex-start;"><button class="btn-primary"
+                id="btnLegalRegister">Registrar</button></div>
+          </div>
+          <div class="kvs" style="margin-top:12px;">
+            <div class="k">ID jurídico registrado</div>
+            <div><code id="legalIdOut">-</code></div>
+            <div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILES TAB -->
+      <div data-tab="files" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3>📁 Gestão de Documentos</h3>
+            <p>Seu diretório pessoal de arquivos protegidos por criptografia de ponta a ponta.</p>
+            <ul>
+              <li><b>Upload Seguro:</b> Arquivos são fragmentados e cifrados antes do envio.</li>
+              <li><b>Visibilidade:</b> Escolha entre 🔒 Privado (só você) ou 🌍 Público (rede).</li>
+              <li><b>Visualização:</b> Recupere e visualize o conteúdo original a partir da rede.</li>
+            </ul>
+          </div>
+          <div class="card-title">Enviar Documento</div>
+          <div class="muted">Envie um arquivo para a rede Capsula. Ele será criptografado com sua chave antes de ser
+            armazenado.</div>
+          <div style="margin-top:14px;border:2px dashed rgba(0,194,255,0.3);border-radius:14px;padding:22px;text-align:center;background:rgba(0,194,255,0.02);transition:all 0.2s;" id="dropzoneBox">
+            <div style="font-size:28px;margin-bottom:6px;">📦</div>
+            <div style="font-weight:600;color:#fff;margin-bottom:4px;">Arraste e solte seu arquivo aqui</div>
+            <div class="muted" style="font-size:12px;margin-bottom:14px;">Os arquivos são automaticamente cifrados antes do envio</div>
+            <div style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;">
+              <input id="fileInput" type="file" style="max-width:260px;" />
+              <select id="uploadMode" style="max-width:200px;">
+                <option value="private">🔒 Privado — só você acessa</option>
+                <option value="public">🌍 Público — qualquer pessoa pode ver</option>
+              </select>
+              <button id="btnUpload" class="btn-primary">⚡ Enviar para a rede</button>
+            </div>
+            <div id="uploadQuota" class="muted" style="font-size:12px;margin-top:10px;"></div>
+          </div>
+          <div class="muted" id="uploadOut" style="margin-top:10px;"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Meus Documentos</div>
+          <div id="bids" style="margin-top:10px;"></div>
+          <div class="muted" style="margin-top:10px;font-size:13px;">💡 Visualizar ou baixar um documento cria uma cópia
+            temporária e segura, que é automaticamente apagada após o uso.</div>
+          <div id="manifestOut" style="display:none;"></div>
+          <details id="fileDistDetails" style="margin-top:14px;display:none;">
+            <summary class="muted" style="cursor:pointer;font-size:13px;">🌐 Como este arquivo está distribuído na rede?
+            </summary>
+            <div id="fileDistOut" style="margin-top:12px;"></div>
+          </details>
+        </div>
+        <div class="card" id="previewCard" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div class="card-title" style="margin:0;">Visualizar</div>
+            <button onclick="closePreview()" class="btn-ghost btn-mini">✕ Fechar</button>
+          </div>
+          <div id="preview" class="preview"></div>
+        </div>
+      </div>
+
+      <!-- SIGN TAB -->
+      <div data-tab="sign" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3>✍️ Assinatura &amp; Validação</h3>
+            <p>Garanta a integridade e procedência de qualquer documento digital.</p>
+            <ul>
+              <li><b>Assinar:</b> Use sua chave única para "carimbar" digitalmente um arquivo.</li>
+              <li><b>Verificar:</b> Verifique se um arquivo foi alterado ou quem foi o autor.</li>
+            </ul>
+          </div>
+          <div class="card-title">Assinar Documento</div>
+          <div class="muted">Aplique sua assinatura digital criptográfica a um documento. A assinatura é registrada
+            permanentemente na blockchain.</div>
+          <label style="margin-top:14px;">Número do documento</label>
+          <input id="signBid" placeholder="ex: 1  (veja em Meus Documentos)">
+          <label>Papel na assinatura</label>
+          <select id="signRole">
+            <option value="cliente">Cliente</option>
+            <option value="advogado">Advogado / Representante</option>
+            <option value="signer">Signatário</option>
+          </select>
+          <hr style="margin:14px 0;border:0;border-top:1px solid var(--border);">
+          <div class="card-title" style="margin-top:0;">Convidar outra pessoa para assinar</div>
+          <div class="muted">Gera um link seguro para que outra pessoa assine o documento.</div>
+          <div class="row" style="margin-top:10px;">
+            <div><label>Número do documento</label><input id="linkBid" placeholder="ex: 1"></div>
+            <div><label>Papel de quem vai assinar</label>
+              <select id="linkRole">
+                <option value="">Escolha…</option>
+                <option value="cliente">Cliente</option>
+                <option value="advogado">Advogado / Representante</option>
+                <option value="signer">Signatário</option>
+              </select>
+            </div>
+            <div class="actions" style="justify-content:flex-end;">
+              <button id="btnCreateSignLink" class="btn-primary btn-mini">Gerar link de convite</button>
+              <button id="btnCopySignLink" class="btn-ghost btn-mini">Copiar link</button>
+            </div>
+          </div>
+          <div class="muted" style="margin-top:10px;">
+            <div>Link de assinatura:</div><code id="signLinkOut"></code>
+            <div style="margin-top:6px;">Quem vai assinar deve abrir o <b>verificador do Capsula</b> e colar
+              este link no campo do nó: ele confere a interface antes de rodar, e a seed da pessoa fica no
+              navegador dela. O link vale para uma assinatura, com o papel escolhido acima.</div>
+            <div id="signLinkAviso" style="margin-top:6px;color:#f59e0b;"></div>
+          </div>
+          <div class="actions" style="margin-top:10px;">
+            <button onclick="signContract()" class="btn-primary btn-mini">Assinar agora</button>
+            <button onclick="checkContractStatus()" class="btn-ghost btn-mini">Ver status</button>
+            <button onclick="checkContractProof()" class="btn-ghost btn-mini">Verificar autenticidade</button>
+          </div>
+          <pre id="contractOut" class="muted" style="margin-top:10px;"></pre>
+        </div>
+      </div>
+
+      <!-- LEDGER TAB -->
+      <div data-tab="ledger" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3>🌐 Registro Imutável (Blockchain)</h3>
+            <p>O registro permanente de todos os metadados públicos do sistema.</p>
+            <ul>
+              <li><b>Arquivos Públicos:</b> Veja documentos compartilhados por outros usuários.</li>
+              <li><b>Rastreabilidade:</b> Verifique a autenticidade e data de publicação de qualquer dado.</li>
+            </ul>
+          </div>
+          <details open>
+            <summary style="list-style:none;cursor:pointer;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div class="card-title" style="margin:0;">Registro Imutável (Blockchain)</div>
+                <span class="pill">mostrar/ocultar</span>
+              </div>
+              <div class="muted" style="margin-top:6px;font-size:13px;">Cada ação no Capsula gera um registro permanente
+                e verificável encadeado com todos os anteriores.</div>
+            </summary>
+            <div class="kvs" id="ledgerStatus" style="margin-top:10px;display:grid;">
+              <div class="k">Blocos confirmados</div>
+              <div><code id="stBlocks">-</code></div>
+              <div></div>
+              <div class="k">Aguardando confirmação</div>
+              <div><code id="stPending">-</code></div>
+              <div></div>
+              <div class="k">Intervalo entre blocos</div>
+              <div><code id="stInterval">-</code></div>
+              <div></div>
+              <div class="k">Próxima confirmação</div>
+              <div><code id="stNext">-</code></div>
+              <div></div>
+              <div class="k">Mínimo para confirmar</div>
+              <div><code id="stThreshold">-</code></div>
+              <div></div>
+            </div>
+            <div style="margin-top:12px;">
+              <div class="muted" style="margin-bottom:6px;font-size:13px;">Verificar autenticidade de um evento</div>
+              <div class="row">
+                <div><label>Código de verificação do evento</label><input id="eventHashInput"
+                    placeholder="Cole aqui o código de verificação (hash do evento)" /></div>
+                <div class="actions"><button id="btnEventProof" class="btn-ghost btn-mini">Verificar</button></div>
+              </div>
+              <pre id="eventProofOut" class="muted"
+                style="white-space:pre-wrap;margin:0;overflow:auto;max-height:28vh;"></pre>
+            </div>
+            <div style="margin-top:12px;">
+              <div class="muted" style="margin-bottom:6px;font-size:13px;">Fila de registros aguardando confirmação
+              </div>
+              <pre id="pendingOut" class="muted"
+                style="white-space:pre-wrap;margin:0;overflow:auto;max-height:28vh;"></pre>
+            </div>
+            <div class="actions" style="margin-top:10px;justify-content:flex-start;">
+              <button id="btnLoadBlocks" class="btn-ghost btn-mini">Atualizar blocos</button>
+              <button id="btnLoadPending" class="btn-ghost btn-mini">Ver fila</button>
+              <button id="btnMineNow" class="btn-primary btn-mini">Confirmar agora</button>
+            </div>
+            <div id="ledgerStatsOut" style="margin-top:10px;"></div>
+            <div id="blocksOut" style="margin-top:10px;"></div>
+            <pre id="blockDetails" class="muted"
+              style="white-space:pre-wrap;margin-top:10px;overflow:auto;max-height:55vh;overflow-wrap:anywhere;word-break:break-word;"></pre>
+          </details>
+        </div>
+      </div>
+
+      <!-- ================= FEED SOCIAL ================= -->
+      <div data-tab="feed" style="display:none;">
+        <div class="card">
+          <h2 style="margin-top:0;">Feed</h2>
+          <div class="muted" style="font-size:12px;">
+            Publicações da rede. Use <b>#hashtags</b> para agrupar assuntos.
+          </div>
+
+          <div style="margin-top:12px;">
+            <textarea id="postTexto" rows="3" maxlength="1000"
+              placeholder="O que você quer contar? Ex.: Acabei de anunciar meu #tenis na loja"></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <span id="postContador" class="muted" style="font-size:11px;">0/1000</span>
+              <button class="btn-primary btn-mini" onclick="feedPublicar()">Publicar</button>
+            </div>
+          </div>
+          <div id="postOut" class="muted" style="font-size:12px;margin-top:6px;"></div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center;">
+            <input id="feedHashtag" placeholder="filtrar por #hashtag" style="flex:1;min-width:160px;"
+                   onkeydown="if(event.key==='Enter')feedCarregar()">
+            <select id="feedOrdenar" onchange="feedCarregar()">
+              <option value="recentes">Mais recentes</option>
+              <option value="populares">Mais populares</option>
+            </select>
+            <button class="btn-ghost btn-mini" onclick="feedCarregar()">Atualizar</button>
+          </div>
+
+          <div id="feedLista" style="margin-top:14px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= LOJA (vitrine de produtos) ================= -->
+      <div data-tab="loja" style="display:none;">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2 style="margin:0;">Loja</h2>
+              <div class="muted" style="font-size:12px;">Produtos anunciados pela rede. Pagamento protegido por escrow.</div>
+            </div>
+            <button class="btn-primary btn-mini" onclick="showTab('vender')">+ Anunciar</button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            <input id="lojaBusca" placeholder="Buscar produto…" style="flex:1;min-width:200px;"
+                   onkeydown="if(event.key==='Enter')lojaBuscar()">
+            <select id="lojaCategoria" onchange="lojaBuscar()"><option value="">Todas categorias</option></select>
+            <select id="lojaOrdenar" onchange="lojaBuscar()">
+              <option value="recentes">Mais recentes</option>
+              <option value="barato">Menor preço</option>
+              <option value="caro">Maior preço</option>
+              <option value="vendidos">Mais vendidos</option>
+            </select>
+            <button class="btn-primary btn-mini" onclick="lojaBuscar()">Buscar</button>
+          </div>
+          <div id="lojaInfo" class="muted" style="font-size:12px;margin-top:8px;"></div>
+          <div id="lojaGrid" class="loja-grid" style="margin-top:14px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= VENDER (criar anúncio) ================= -->
+      <div data-tab="vender" style="display:none;">
+        <div class="card">
+          <h2 style="margin-top:0;">Anunciar um produto</h2>
+          <div class="muted" style="font-size:12px;margin-bottom:12px;">
+            O comprador paga para um endereço de escrow. Você só recebe quando ele confirmar
+            a entrega com a chave — ou automaticamente, se ele sumir após o envio.
+          </div>
+
+          <div class="kvs" style="grid-template-columns:1fr;gap:10px;">
+            <div>
+              <label>Título</label>
+              <input id="vendTitulo" placeholder="Ex.: Tênis Nike Air Max 90 tam. 42" maxlength="120">
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:120px;">
+                <label>Preço (CEDUCOIN)</label>
+                <input id="vendPreco" type="number" min="1" placeholder="250">
+              </div>
+              <div style="flex:1;min-width:120px;">
+                <label>Estoque</label>
+                <input id="vendEstoque" type="number" min="1" value="1">
+              </div>
+              <div style="flex:1;min-width:140px;">
+                <label>Categoria</label>
+                <select id="vendCategoria"></select>
+              </div>
+              <div style="flex:1;min-width:120px;">
+                <label>Tipo</label>
+                <select id="vendTipo">
+                  <option value="fisico">Físico (envio)</option>
+                  <option value="digital">Digital (download)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label>Descrição</label>
+              <textarea id="vendDescricao" rows="4" placeholder="Estado do produto, medidas, o que acompanha…"></textarea>
+            </div>
+            <div>
+              <label>Região (aproximada — não coloque endereço)</label>
+              <input id="vendRegiao" placeholder="Ex.: Itabirito/MG" maxlength="60">
+            </div>
+          </div>
+          <button class="btn-primary" style="margin-top:12px;" onclick="vendPublicar()">Publicar anúncio</button>
+          <div id="vendOut" class="muted" style="font-size:12px;margin-top:10px;"></div>
+
+          <hr style="margin:18px 0;border-color:var(--border);">
+          <h3 style="margin:0 0 8px;">Meus anúncios</h3>
+          <button class="btn-ghost btn-mini" onclick="vendMeusAnuncios()">Atualizar</button>
+          <div id="vendLista" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= MINHAS COMPRAS (escrow) ================= -->
+      <div data-tab="compras" style="display:none;">
+        <div class="card">
+          <h2 style="margin-top:0;">Minhas compras</h2>
+          <div class="muted" style="font-size:12px;">
+            Acompanhe suas ordens. Ao receber o produto, informe a chave de entrega
+            para liberar o pagamento ao vendedor.
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <input id="compraOrderId" placeholder="ID da ordem" style="flex:1;min-width:220px;">
+            <button class="btn-ghost btn-mini" onclick="compraConsultar()">Consultar</button>
+          </div>
+          <div id="compraDetalhe" style="margin-top:12px;"></div>
+
+          <hr style="margin:18px 0;border-color:var(--border);">
+          <h3 style="margin:0 0 8px;">Confirmar recebimento</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="compraChave" placeholder="CHAVE DE ENTREGA (ex.: K7QM-2XPB-94RT)" style="flex:1;min-width:240px;">
+            <button class="btn-primary btn-mini" onclick="compraLiberar()">Liberar pagamento</button>
+          </div>
+          <div id="compraOut" class="muted" style="font-size:12px;margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- MARKET TAB -->
+      <div data-tab="market" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3>🏪 Mercado de Dados</h3>
+            <p>O ecossistema onde a informação ganha valor de forma soberana.</p>
+            <ul>
+              <li><b>Comprar Dados:</b> Adquira acesso a informações publicadas por outros nós.</li>
+              <li><b>Vender:</b> Monetize seus arquivos públicos definindo um valor em moedas.</li>
+            </ul>
+          </div>
+          <div class="card-title">Mercado de Dados</div>
+          <div class="muted">Publique seus documentos para outros usuários acessarem. Você define o preço e as
+            permissões de uso.</div>
+          <div class="row" style="margin-top:14px;">
+            <div><label>Número do seu documento</label><input id="marketBid"
+                placeholder="ex: 1  (veja em Meus Documentos)"></div>
+            <div><label>Preço (créditos)</label><input id="marketPrice" placeholder="ex: 10" value="10"></div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <div><label>Tipo de licença</label>
+              <select id="marketLicense">
+                <option value="view">Apenas visualização</option>
+                <option value="download">Pode baixar</option>
+                <option value="commercial">Uso comercial</option>
+                <option value="transfer">Transferência Total de Propriedade</option>
+              </select>
+            </div>
+            <div class="actions">
+              <button id="btnMarketList" class="btn-primary btn-mini">Publicar no mercado</button>
+              <button id="btnMarketUnlist" class="btn-ghost btn-mini">Retirar do mercado</button>
+              <button id="btnMarketRefresh" class="btn-ghost btn-mini">Atualizar lista</button>
+            </div>
+          </div>
+          <div class="section-divider"></div>
+          <div class="market-subtabs">
+            <button class="market-subtab active" onclick="switchMarketSubtab('listings', this)">📋 Listagens</button>
+            <button class="market-subtab" onclick="switchMarketSubtab('feed-hot', this)">🔥 Em Alta</button>
+            <button class="market-subtab" onclick="switchMarketSubtab('feed-new', this)">🆕 Novidades</button>
+            <button class="market-subtab" onclick="switchMarketSubtab('feed-top', this)">⭐ Mais Curtidos</button>
+          </div>
+          <div id="marketOut" style="margin-top:10px;"></div>
+          <pre id="marketDetails" class="muted"
+            style="white-space:pre-wrap;margin-top:10px;overflow:auto;max-height:55vh;overflow-wrap:anywhere;word-break:break-word;"></pre>
+        </div>
+      </div>
+
+      <!-- CONTRACTS TAB -->
+      <!-- CONTRACTS TAB — Capsula Contract Studio -->
+      <div data-tab="contracts" style="display:none;">
+        <div class="card">
+          <div class="card-title">📑 Capsula Contract Studio</div>
+          <div class="muted">Crie, gerencie e monitore contratos com execução automática na blockchain.</div>
+
+          <!-- Sub-navegação -->
+          <div class="scan-tabs" style="margin-top:14px;">
+            <button class="scan-tab-btn active" data-studio="create" onclick="studioTab('create')">✨ Criar Contrato</button>
+            <button class="scan-tab-btn" data-studio="list"   onclick="studioTab('list')">📑 Meus Contratos</button>
+            <button class="scan-tab-btn" data-studio="wasm"   onclick="studioTab('wasm')">⚡ WASM (Beta)</button>
+          </div>
+
+          <!-- select oculto — mantém compatibilidade com contractTemplateChanged() / createContract() -->
+          <select id="contractTemplate" style="display:none;" onchange="contractTemplateChanged()">
+            <option value="nda">nda</option>
+            <option value="service">service</option>
+            <option value="data_sale">data_sale</option>
+            <option value="data_license">data_license</option>
+            <option value="sla">sla</option>
+            <option value="royalty">royalty</option>
+          </select>
+
+          <!-- SUB-ABA: Criar -->
+          <div data-studio-tab="create">
+            <!-- PASSO 1: Modo (Jurídico vs Programável) -->
+            <div class="studio-step" style="margin-top:8px;">
+              <div class="studio-step-num active">1</div>
+              <span>Que tipo de contrato você quer criar?</span>
+            </div>
+            <div class="contract-mode-grid">
+              <div class="contract-mode-card" id="modeCardLegal" onclick="selectContractMode('legal')">
+                <span class="mode-icon">📄</span>
+                <div class="mode-title">Contrato Jurídico</div>
+                <div class="mode-desc">NDA, prestação de serviço, SLA, licença — texto editável, hash SHA-256 imutável no ledger e cadeia de aditivos.</div>
+              </div>
+              <div class="contract-mode-card" id="modeCardWasm" onclick="selectContractMode('wasm')">
+                <span class="mode-icon">⚙️</span>
+                <div class="mode-title">Contrato Programável</div>
+                <div class="mode-desc">Escrow automático, milestones, royalties — execução on-chain com estado isolado e gas metering.</div>
+              </div>
+            </div>
+
+            <!-- FLUXO JURÍDICO -->
+            <div id="legalContractFlow" style="display:none;">
+              <div class="studio-step">
+                <div class="studio-step-num active">2</div>
+                <span>Escolha o modelo jurídico base</span>
+              </div>
+              <div class="contract-tpl-grid" id="legalTplGrid">
+                <div class="contract-tpl-card" style="--tpl-color:#5a8bff" data-legal-tpl="nda" onclick="selectLegalTpl('nda')">
+                  <span class="tpl-icon">🤝</span>
+                  <div class="tpl-name">NDA</div>
+                  <div class="tpl-desc">Acordo de Confidencialidade com cláusulas de prazo, obrigações e penalidades.</div>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#00e5a0" data-legal-tpl="service" onclick="selectLegalTpl('service')">
+                  <span class="tpl-icon">⚙️</span>
+                  <div class="tpl-name">Prestação de Serviço</div>
+                  <div class="tpl-desc">Escopo, prazo, valor, entregáveis e cláusula de multa por atraso.</div>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#00c2ff" data-legal-tpl="data_sale" onclick="selectLegalTpl('data_sale')">
+                  <span class="tpl-icon">📦</span>
+                  <div class="tpl-name">Cessão de Dados</div>
+                  <div class="tpl-desc">Transferência definitiva de dataset com limitações de uso e conformidade LGPD.</div>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#f59e0b" data-legal-tpl="data_license" onclick="selectLegalTpl('data_license')">
+                  <span class="tpl-icon">📄</span>
+                  <div class="tpl-name">Licença de Dados</div>
+                  <div class="tpl-desc">Licença de uso com prazo, restrições e royalties periódicos.</div>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#ef4444" data-legal-tpl="sla" onclick="selectLegalTpl('sla')">
+                  <span class="tpl-icon">📊</span>
+                  <div class="tpl-name">SLA</div>
+                  <div class="tpl-desc">Disponibilidade mínima garantida com penalidades por violação definidas em cláusulas.</div>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#76a4ff" data-legal-tpl="royalty" onclick="selectLegalTpl('royalty')">
+                  <span class="tpl-icon">💸</span>
+                  <div class="tpl-name">Royalties</div>
+                  <div class="tpl-desc">Percentual periódico registrado on-chain a cada evento de exploração da obra.</div>
+                </div>
+              </div>
+
+              <!-- Passo 3: Editor jurídico -->
+              <div id="legalEditorArea" style="display:none;">
+                <div class="studio-step">
+                  <div class="studio-step-num active">3</div>
+                  <span>Edite e registre o contrato</span>
+                </div>
+                <div class="box" style="padding:16px;">
+                  <div class="row" style="gap:12px;flex-wrap:wrap;">
+                    <div style="flex:1;min-width:240px;"><label>Título do contrato</label>
+                      <input id="legalTitle" placeholder="ex: NDA Projeto Alpha" />
+                    </div>
+                  </div>
+                  <div id="legalPartiesArea" class="row" style="margin-top:10px;gap:12px;flex-wrap:wrap;"></div>
+
+                  <!-- Aditivo opcional -->
+                  <details style="margin-top:10px;">
+                    <summary style="font-size:12px;color:var(--muted);cursor:pointer;">Criar como aditivo de contrato existente (opcional)</summary>
+                    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;">
+                      <input id="legalParentId" placeholder="LEGAL_… (ID do contrato original)" style="flex:2;font-size:12px;" />
+                      <input id="legalAmendReason" placeholder="Motivo do aditivo" style="flex:1;font-size:12px;" />
+                    </div>
+                  </details>
+
+                  <div style="margin-top:14px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                      <label style="margin:0;">Corpo do contrato</label>
+                      <button class="btn-ghost btn-mini" onclick="selectLegalTpl(document.querySelector('[data-legal-tpl].selected')?.dataset?.legalTpl)" style="font-size:10px;">↺ Recarregar template</button>
+                    </div>
+                    <textarea id="legalEditorText" class="legal-editor" spellcheck="false"></textarea>
+                    <div class="muted" style="font-size:11px;margin-top:5px;">
+                      O texto acima será registrado com hash SHA-256 imutável. Edite livremente antes de criar. O hash garante a integridade — qualquer alteração posterior é detectável.
+                    </div>
+                  </div>
+
+                  <div class="obfuscate-row">
+                    <input type="checkbox" id="legalObfuscate" onchange="legalObfuscateChanged()" />
+                    <label for="legalObfuscate">
+                      🔒 <b>Ofuscar texto</b> — apenas o hash fica público; texto visível somente às partes
+                    </label>
+                    <span class="obf-cost" id="legalObfCost" style="display:none;">+3× taxa</span>
+                  </div>
+
+                  <div class="actions" style="justify-content:flex-start;margin-top:14px;flex-wrap:wrap;gap:8px;">
+                    <button class="btn-primary" onclick="createLegalContract()">📜 Registrar Contrato Jurídico</button>
+                    <button class="btn-ghost btn-mini" onclick="selectLegalTpl(null)">← Trocar modelo</button>
+                    <button class="btn-ghost btn-mini" onclick="selectContractMode(null)">← Trocar tipo</button>
+                  </div>
+                  <div id="legalContractOut" class="muted" style="margin-top:10px;font-size:12px;white-space:pre-wrap;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- FLUXO PROGRAMÁVEL (existente, inalterado) -->
+            <div id="wasmContractFlow" style="display:none;">
+              <div class="studio-step">
+                <div class="studio-step-num active">2</div>
+                <span>Escolha o tipo de contrato programável</span>
+              </div>
+              <div class="contract-tpl-grid">
+                <div class="contract-tpl-card" style="--tpl-color:#00e5a0" data-tpl="service" onclick="selectContractTpl('service')">
+                  <span class="tpl-icon">⚙️</span>
+                  <div class="tpl-name">Prestação de Serviço</div>
+                  <div class="tpl-desc">Escrow automático com milestones. Pagamento liberado no aceite da entrega.</div>
+                  <span class="tpl-badge">Escrow</span>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#00c2ff" data-tpl="data_sale" onclick="selectContractTpl('data_sale')">
+                  <span class="tpl-icon">📦</span>
+                  <div class="tpl-name">Venda de Dado</div>
+                  <div class="tpl-desc">Acesso a arquivo (BID) com pagamento em escrow, liberado na confirmação do comprador.</div>
+                  <span class="tpl-badge">Escrow</span>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#f59e0b" data-tpl="data_license" onclick="selectContractTpl('data_license')">
+                  <span class="tpl-icon">📄</span>
+                  <div class="tpl-name">Licença de Dado</div>
+                  <div class="tpl-desc">Licença de uso com prazo determinado. Expira automaticamente no vencimento.</div>
+                  <span class="tpl-badge">Escrow</span>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#ef4444" data-tpl="sla" onclick="selectContractTpl('sla')">
+                  <span class="tpl-icon">📊</span>
+                  <div class="tpl-name">SLA</div>
+                  <div class="tpl-desc">Serviço com nível mínimo garantido. Violação dispara penalidade automática.</div>
+                  <span class="tpl-badge">Escrow</span>
+                </div>
+                <div class="contract-tpl-card" style="--tpl-color:#76a4ff" data-tpl="royalty" onclick="selectContractTpl('royalty')">
+                  <span class="tpl-icon">💸</span>
+                  <div class="tpl-name">Royalties</div>
+                  <div class="tpl-desc">Distribuição perpétua e rastreável. Registro on-chain de cada pagamento ao criador.</div>
+                </div>
+              </div>
+
+              <!-- form existente (inalterado) -->
+              <div id="contractFormArea" style="display:none;">
+                <div class="studio-step">
+                  <div class="studio-step-num active">3</div>
+                  <span>Preencha os dados do contrato</span>
+                </div>
+                <div class="box" style="padding:16px;">
+                  <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-start;">
+                    <div style="min-width:280px;flex:1;"><label>Título do contrato</label>
+                      <input id="contractTitle" placeholder="ex: Escrow Projeto Alpha" />
+                    </div>
+                  </div>
+                  <div id="contractPartiesArea" class="row" style="margin-top:10px;gap:12px;flex-wrap:wrap;align-items:flex-start;"></div>
+                  <div id="contractParamsArea" class="row" style="margin-top:10px;gap:12px;flex-wrap:wrap;align-items:flex-start;"></div>
+                  <div class="actions" style="justify-content:flex-start;margin-top:14px;">
+                    <button class="btn-primary" id="btnCreateContract">Criar contrato na blockchain</button>
+                    <button class="btn-ghost btn-mini" onclick="selectContractTpl(null)">← Trocar tipo</button>
+                    <button class="btn-ghost btn-mini" onclick="selectContractMode(null)">← Trocar modo</button>
+                  </div>
+                  <div id="contractOut" class="muted" style="margin-top:10px;font-size:12px;white-space:pre-wrap;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-ABA: Meus Contratos -->
+          <div data-studio-tab="list" style="display:none;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px;">
+              <input id="contractsAddress" placeholder="Endereço da carteira (CAPS…)" style="min-width:300px;flex:1;" />
+              <button class="btn-ghost btn-mini" onclick="loadContracts()">Carregar contratos</button>
+            </div>
+
+            <div class="scan-section" style="margin-top:18px;">
+              <h4>⚙️ Contratos Programáveis</h4>
+              <div id="contractsOut">
+                <div class="empty-state"><span class="empty-icon">📑</span>
+                  <p>Informe um endereço e clique em "Carregar contratos".</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="scan-section" style="margin-top:20px;">
+              <h4>📜 Contratos Jurídicos</h4>
+              <div id="legalContractsOut">
+                <div class="empty-state"><span class="empty-icon">📜</span>
+                  <p>Contratos jurídicos registrados no ledger aparecerão aqui.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-ABA: WASM (Beta) -->
+          <div data-studio-tab="wasm" style="display:none;">
+            <div style="margin-top:8px;">
+              <div class="scan-section">
+                <h4>
+                  ⚡ Capsula Execution Layer — Status
+                  <button class="scan-filter-select" style="border:none;background:transparent;cursor:pointer;" onclick="loadWasmStatus()">↻</button>
+                </h4>
+              </div>
+              <div id="wasmStatusGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:18px;">
+                <div class="address-card">
+                  <div class="addr-title">Contratos Estruturados (DSL)</div>
+                  <div class="wasm-status-pill done">● Ativo — 6 templates</div>
+                  <div class="muted" style="font-size:11px;margin-top:8px;">NDA, Serviço, Venda, Licença, SLA, Royalties rodando no ledger.</div>
+                </div>
+                <div class="address-card">
+                  <div class="addr-title">WASM VM (Fase 2)</div>
+                  <div id="wasmVmPill" class="wasm-status-pill building">◉ Verificando…</div>
+                  <div id="wasmVmDetail" class="muted" style="font-size:11px;margin-top:8px;">—</div>
+                </div>
+                <div class="address-card">
+                  <div class="addr-title">Committee — <span id="wasmCommitteeMode">…</span></div>
+                  <div id="wasmCommitteePill" class="wasm-status-pill building">◉ Carregando…</div>
+                  <div id="wasmCommitteeDetail" class="muted" style="font-size:11px;margin-top:8px;">—</div>
+                </div>
+                <div class="address-card">
+                  <div class="addr-title">Execution Nodes (Fase 3)</div>
+                  <div class="wasm-status-pill planned">○ Planejado</div>
+                  <div class="muted" style="font-size:11px;margin-top:8px;">Nodes com stake e recompensa proporcional ao gas processado.</div>
+                </div>
+              </div>
+
+              <div class="scan-section"><h4>🏗️ Arquitetura Modular</h4></div>
+              <div class="wasm-arch-box">Capsula Network
+│
+├── Layer 1 ── Data + Ledger (Imutável)
+│    ├── Eventos &amp; Transações
+│    ├── Token / Gas
+│    ├── Storage Network (Shards)
+│    └── hash(state_root) apenas
+│
+├── Layer 2 ── Execution Rollup (WASM)
+│    ├── Contratos Arbitrários
+│    ├── Gas Metering (instrução / storage)
+│    ├── Estado Isolado por Contrato
+│    └── state_root → publicado na Layer 1
+│
+└── Indexer / Explorer (CapsulaScan)</div>
+
+              <div class="scan-section" style="margin-top:16px;"><h4>⛽ Modelo de Gas &amp; Estimador Interativo (Fase 2)</h4></div>
+              <div class="box" style="padding:14px;background:rgba(15,23,42,0.6);">
+                <div class="chain-stat-row"><span class="csr-label">1 instrução WASM</span><span class="csr-value" style="font-family:var(--font-mono);color:var(--accent);">1 gas</span></div>
+                <div class="chain-stat-row"><span class="csr-label">storage_read(key)</span><span class="csr-value" style="font-family:var(--font-mono);color:var(--purple);">50 gas</span></div>
+                <div class="chain-stat-row"><span class="csr-label">storage_write(key, val)</span><span class="csr-value" style="font-family:var(--font-mono);color:var(--amber);">200 gas</span></div>
+                <div class="chain-stat-row"><span class="csr-label">emit_event(data)</span><span class="csr-value" style="font-family:var(--font-mono);color:var(--green);">100 gas / 32b</span></div>
+                
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <label style="margin:0;font-size:12px;font-weight:600;color:#fff;">Estimador de Gas para Chamada (gas_limit)</label>
+                    <span id="gasLimitVal" style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--accent);">500,000 gas</span>
+                  </div>
+                  <input type="range" min="10000" max="2000000" step="10000" value="500000" style="width:100%;cursor:pointer;" oninput="document.getElementById('gasLimitVal').textContent = parseInt(this.value).toLocaleString() + ' gas'; document.getElementById('gasCostVal').textContent = (this.value * 0.000001).toFixed(4) + ' CEDU';" />
+                  <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--muted);">
+                    <span>Mín: 10,000 gas</span>
+                    <span>Custo Estimado: <b id="gasCostVal" style="color:var(--green);font-family:var(--font-mono);">0.5000 CEDU</b></span>
+                    <span>Máx: 2,000,000 gas</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- IDE TERMINAL WASM PLAYGROUND -->
+              <div class="scan-section" style="margin-top:20px;">
+                <h4 style="display:flex;align-items:center;gap:8px;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                  WASM Terminal IDE &amp; Execution Output
+                </h4>
+              </div>
+              <div style="background:#090d16;border:1px solid rgba(0,194,255,0.25);border-radius:14px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,0.5);">
+                <div style="background:rgba(255,255,255,0.04);border-bottom:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block;"></span>
+                    <span style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>
+                    <span style="width:10px;height:10px;border-radius:50%;background:#10b981;display:inline-block;"></span>
+                    <span style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-left:8px;">contract_execution.rs • WASM VM</span>
+                  </div>
+                  <span class="badge-neon" style="font-size:10px;padding:2px 8px;border-radius:10px;background:rgba(0,194,255,0.15);color:var(--accent);">WASM Bytecode Ready</span>
+                </div>
+                <div style="padding:16px;font-family:var(--font-mono);font-size:12px;line-height:1.7;color:#e2e8f0;background:#050812;overflow-x:auto;">
+                  <div style="color:var(--muted);"><span style="color:#64748b;">01</span> <span style="color:var(--purple);">#[capsula::contract]</span></div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">02</span> <span style="color:var(--accent);">pub mod</span> <span style="color:#f1f5f9;">TokenVault</span> {</div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">03</span>     <span style="color:var(--purple);">#[capsula::execute]</span></div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">04</span>     <span style="color:var(--accent);">pub fn</span> <span style="color:var(--green);">transfer_escrow</span>(ctx: Context, recipient: Address, amount: u64) -> Result&lt;()&gt; {</div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">05</span>         ctx.require_auth(ctx.sender())?;</div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">06</span>         ctx.storage_write(<span style="color:var(--amber);">"last_tx"</span>, &amp;amount)?;</div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">07</span>         ctx.emit_event(<span style="color:var(--amber);">"EXECUTION_PROOF"</span>, recipient);</div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">08</span>         Ok(())</div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">09</span>     }</div>
+                  <div style="color:var(--muted);"><span style="color:#64748b;">10</span> }</div>
+                </div>
+                <div style="border-top:1px solid var(--border);background:rgba(0,0,0,0.4);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:11px;color:var(--muted);font-family:var(--font-mono);">Engine: WASMTIME JIT Compiler v17.0</span>
+                  <button class="btn-primary btn-mini" onclick="showToast('Bytecode compilado com sucesso! Gas estimado: 142,000')">⚡ Compilar &amp; Testar Execution Proof</button>
+                </div>
+              </div>
+
+              <div class="scan-section" style="margin-top:16px;"><h4>🔌 Host Functions (Isolamento WASM)</h4></div>
+              <div class="wasm-arch-box">// Interface mínima exposta ao contrato
+capsula_storage_read(key_ptr, key_len)  → value_ptr
+capsula_storage_write(key_ptr, key_len, val_ptr, val_len)
+capsula_emit_event(data_ptr, data_len)
+capsula_get_sender()                    → addr_ptr
+capsula_get_block_height()              → u64
+capsula_get_contract_id()              → id_ptr
+
+// Proibido no sandbox:
+// ❌ filesystem  ❌ rede  ❌ relógio real  ❌ random nativo</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- NODE TAB -->
+      <div data-tab="node" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3>🖥️ Nós da rede</h3>
+            <p>Um nó guarda a sua parte dos dados e responde aos desafios da rede. Quanto mais gente rodando nós, menos a rede depende de uma máquina só.</p>
+            <ul>
+              <li><b>Este nó:</b> os números abaixo são do nó que serve esta página.</li>
+              <li><b>O seu nó:</b> registre o endereço dele e passe a participar da rede de teste.</li>
+            </ul>
+            <div class="actions" style="margin-top:12px;justify-content:flex-start;">
+              <button class="btn-primary btn-mini" type="button" onclick="abrirSerNo()">Quero ser um nó</button>
+            </div>
+          </div>
+          <div class="card-title">Este nó</div>
+          <div class="muted">O nó que serve esta página, e o que ele enxerga da rede.</div>
+          <div class="row" style="margin-top:10px;">
+            <div>
+              <div class="muted"
+                style="margin-bottom:6px;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Conexão com a
+                rede</div>
+              <div class="kvs" style="margin-top:0;">
+                <div class="k">Nós conhecidos</div>
+                <div><code id="nodeTotalNodes">-</code></div>
+                <div></div>
+                <div class="k">Nós ativos agora</div>
+                <div><code id="nodeActiveNodes">-</code></div>
+                <div></div>
+                <div class="k">Blocos na rede</div>
+                <div><code id="nodeTotalBlocks">-</code></div>
+                <div></div>
+              </div>
+            </div>
+            <div>
+              <div class="muted"
+                style="margin-bottom:6px;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Armazenamento
+                local</div>
+              <div class="kvs" style="margin-top:0;">
+                <div class="k">Pasta de dados</div>
+                <div><code id="nodeShardsDir">-</code></div>
+                <div></div>
+                <div class="k">Fragmentos armazenados</div>
+                <div><code id="nodeShardsCount">-</code></div>
+                <div></div>
+                <div class="k">Espaço usado</div>
+                <div><code id="nodeShardsBytes">-</code></div>
+                <div></div>
+              </div>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:12px;justify-content:flex-start;">
+            <button id="btnNodeRefresh" class="btn-primary btn-mini">Atualizar</button>
+          </div>
+          <div id="nodeStatusGrid" style="margin-top:14px;"></div>
+          <pre id="nodeRawOut" style="display:none;"></pre>
+        </div>
+      </div>
+
+      <!-- CASES TAB -->
+      <div data-tab="cases" style="display:none;">
+        <div class="card">
+          <div class="guide-box">
+            <h3>📋 Gestão de Processos (Cases)</h3>
+            <p>Organize documentos e cronogramas para processos legais e administrativos.</p>
+            <ul>
+              <li><b>Timeline:</b> Visualize a ordem cronológica de cada etapa.</li>
+              <li><b>Organização:</b> Agrupe arquivos e assinaturas por "Case ID" para fácil acesso.</li>
+            </ul>
+          </div>
+          <div class="card-title">Central de Processos</div>
+          <div class="muted">Consulte o andamento e a validade de processos digitais e cases registrados na rede
+            Capsula.</div>
+          <div class="cases-container" style="margin-top:14px;">
+            <div>
+              <label>Localizar por Código do Processo (Case ID)</label>
+              <div class="cases-search">
+                <input id="caseIdInput" placeholder="ex: 12 ou CASE-12">
+                <button onclick="searchCase()" class="btn-primary btn-mini">Localizar</button>
+              </div>
+            </div>
+            <div id="caseResult" class="cases-result">
+              <div class="empty-state" style="padding:20px;"><span class="empty-icon">🔎</span>
+                <p>Nenhum processo selecionado.</p>
+              </div>
+            </div>
+            <div>
+              <label>Localizar por Endereço da Carteira</label>
+              <div class="cases-search">
+                <input id="caseAddressInput" placeholder="CAPS...">
+                <button onclick="searchCasesByAddress()" class="btn-ghost btn-mini">Buscar Processos</button>
+              </div>
+            </div>
+            <div id="caseAddressResult" class="cases-result"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EXPLORER TAB — CapsulaScan -->
+      <div data-tab="explorer" style="display:none;">
+        <div class="card">
+          <div class="card-title">🔎 CapsulaScan</div>
+          <div class="muted">A janela pública e auditável da blockchain Capsula.</div>
+
+          <!-- Sub-navegação -->
+          <div class="scan-tabs" style="margin-top:14px;">
+            <button class="scan-tab-btn active" data-scan="overview" onclick="scanTab('overview')">🏠 Visão Geral</button>
+            <button class="scan-tab-btn" data-scan="search"   onclick="scanTab('search')">🔍 Buscar</button>
+            <button class="scan-tab-btn" data-scan="token"    onclick="scanTab('token')">🪙 Token</button>
+            <button class="scan-tab-btn" data-scan="nodes"    onclick="scanTab('nodes')">🖥️ Nodes</button>
+            <button class="scan-tab-btn" data-scan="chain"    onclick="scanTab('chain')">🔗 Cadeia</button>
+          </div>
+
+          <!-- SUB-ABA: Visão Geral -->
+          <div data-scan-tab="overview">
+            <div id="explorerStats" style="margin-bottom:16px;"></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+              <div>
+                <div class="scan-section">
+                  <h4>📦 Blocos Recentes</h4>
+                  <div id="explorerBlocks"></div>
+                </div>
+              </div>
+              <div>
+                <div class="scan-section">
+                  <h4>
+                    ⚡ Eventos ao Vivo
+                    <select id="scanEventFilter" class="scan-filter-select" onchange="loadScanEventFeed()">
+                      <option value="">Todos</option>
+                      <option value="DOCUMENT_REGISTERED">Registro</option>
+                      <option value="TOKEN_TRANSFER">Transferência</option>
+                      <option value="TOKEN_MINT">Mint</option>
+                      <option value="CONTRACT_EXEC">Contrato</option>
+                      <option value="AIRDROP_GRANTED">Airdrop</option>
+                    </select>
+                  </h4>
+                  <div id="scanEventFeed"></div>
+                </div>
+              </div>
+            </div>
+            <div id="scanBlockDetail" style="display:none; margin-top:16px;"></div>
+          </div>
+
+          <!-- SUB-ABA: Buscar -->
+          <div data-scan-tab="search" style="display:none;">
+            <div class="box" style="margin-top:0;">
+              <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:6px;">
+                Endereço (CAPS…), hash de arquivo (64 hex), fingerprint ou número do bloco
+              </label>
+              <input id="scanSearchInput" placeholder="Cole aqui e pressione Enter…"
+                style="width:100%; font-size:14px;"
+                onkeydown="if(event.key==='Enter') doScanSearch()">
+              <div class="actions" style="margin-top:10px; justify-content:flex-start;">
+                <button onclick="doScanSearch()" class="btn-primary btn-mini">🔍 Buscar</button>
+              </div>
+            </div>
+            <div id="scanSearchResult" style="margin-top:16px;"></div>
+          </div>
+
+          <!-- SUB-ABA: Token -->
+          <div data-scan-tab="token" style="display:none;">
+            <div id="scanTokenStats" style="margin-top:4px;"></div>
+          </div>
+
+          <!-- SUB-ABA: Nodes -->
+          <div data-scan-tab="nodes" style="display:none;">
+            <div id="scanNodesList" style="margin-top:4px;"></div>
+          </div>
+
+          <!-- SUB-ABA: Cadeia -->
+          <div data-scan-tab="chain" style="display:none;">
+            <div id="scanChainStats" style="margin-top:4px;"></div>
+            <div class="actions" style="margin-top:12px; justify-content:flex-start;">
+              <button onclick="doValidateChain()" class="btn-primary btn-mini">🔐 Validar Integridade</button>
+              <button onclick="loadScanMempool()" class="btn-ghost btn-mini">📋 Atualizar Mempool</button>
+            </div>
+            <div id="scanValidateResult" style="margin-top:12px;"></div>
+            <div class="scan-section">
+              <h4>📋 Mempool — fila de registros</h4>
+              <div id="scanMempoolFeed"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+  </div><!-- /dashboard-wrap -->
+
+  <div class="toast" id="toast"></div>
+
+  <!-- MODAL: NOVA CONTA -->
+  <div id="newAcctModal" class="modal"
+    style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:9999;backdrop-filter:blur(6px);">
+    <div class="card" style="max-width:720px;margin:10vh auto;padding:28px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div class="card-title" style="margin:0;font-size:16px;text-transform:none;letter-spacing:0;">Sua Nova
+          Identidade</div>
+        <button class="btn-ghost btn-mini" id="btnNewAcctClose" onclick="closeNewAcctModal()">Cancelar</button>
+      </div>
+      <div class="muted" style="margin-top:6px;">Como você deseja se identificar na rede Capsula?</div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;">
+        <div class="feature-card" style="cursor:pointer;" id="btnNewAcctCommon"
+             role="button" tabindex="0" onclick="newWalletCommon()"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();newWalletCommon()}">
+          <span class="feature-icon">👤</span>
+          <h3>Conta Pessoal</h3>
+          <p>Ideal para guardar e assinar seus documentos privados. Gera 24 palavras secretas.</p>
+        </div>
+        <div class="feature-card" style="cursor:pointer;" id="btnNewAcctLegal"
+             role="button" tabindex="0" onclick="newWalletLegal()"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();newWalletLegal()}">
+          <span class="feature-icon">⚖️</span>
+          <h3>Conta Jurídica</h3>
+          <p>Para empresas ou profissionais que precisam de validade ICP-Brasil (A1) em suas assinaturas.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ICP -->
+  <div id="icpModal" class="modal"
+    style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:9999;backdrop-filter:blur(6px);">
+    <div class="card" style="max-width:720px;margin:6vh auto;padding:28px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div class="card-title" style="margin:0;font-size:15px;text-transform:none;letter-spacing:0;">Assinatura
+          Certificada (ICP-Brasil)</div>
+        <button class="btn-ghost btn-mini" id="btnIcpClose">Voltar</button>
+      </div>
+      <div class="muted" style="margin-top:6px;">Utilize seu certificado A1 para aplicar uma assinatura com plena
+        validade legal.</div>
+      <div class="row" style="margin-top:12px;gap:12px;flex-wrap:wrap;">
+        <div style="min-width:280px;flex:1;"><label>Contrato</label><input id="icpContractId" readonly /></div>
+        <div style="min-width:160px;"><label>Papel no contrato</label><input id="icpRole" readonly /></div>
+      </div>
+      <div class="row" style="margin-top:12px;gap:12px;flex-wrap:wrap;">
+        <div style="min-width:260px;flex:1;"><label>Certificado (.pfx/.p12)</label><input id="icpPfx" type="file"
+            accept=".pfx,.p12" /></div>
+        <div style="min-width:260px;flex:1;"><label>Senha do certificado</label><input id="icpPfxPass" type="password"
+            placeholder="(não é salva)" /></div>
+      </div>
+      <div class="actions" style="margin-top:12px;justify-content:flex-start;">
+        <button class="btn-primary" id="btnIcpSign">Assinar agora</button>
+      </div>
+      <pre id="icpOut" class="muted" style="margin-top:10px;white-space:pre-wrap;max-height:35vh;overflow:auto;"></pre>
+    </div>
+  </div>
+
+  <!-- MODAL: AUDITORIA CONTRATO -->
+  <div id="contractAuditModal"
+    style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.75);overflow-y:auto;padding:40px 16px;backdrop-filter:blur(6px);">
+    <div class="card" style="max-width:740px;margin:0 auto;padding:28px;">
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+        <div class="card-title" style="margin:0;font-size:16px;text-transform:none;letter-spacing:0;">📋 Trilha de
+          Auditoria</div>
+        <button class="btn-ghost btn-mini" id="btnContractAuditClose">✕ Fechar</button>
+      </div>
+      <div id="contractAuditContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: COMENTÁRIOS -->
+  <div id="commentModalOverlay" class="modal-overlay" style="display:none;"
+    onclick="if(event.target===this)closeCommentModal()">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeCommentModal()">✕</button>
+      <h3 id="commentModalTitle">💬 Comentários</h3>
+      <div id="commentsList" style="max-height:300px;overflow-y:auto;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;">
+        <textarea id="newCommentText" placeholder="Escreva um comentário..."
+          style="flex:1;height:60px;resize:vertical;"></textarea>
+        <button class="btn-primary btn-mini" onclick="submitComment()">Publicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PERFIL -->
+  <div id="profileModalOverlay" class="modal-overlay" style="display:none;"
+    onclick="if(event.target===this)closeProfileModal()">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeProfileModal()">✕</button>
+      <div id="profileModalContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL AIRDROP -->
+  <div id="econModalAirdrop" class="econ-modal" onclick="if(event.target===this)closeEconModal('airdrop')">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div>
+          <h2>🎁 Moedas de teste</h2>
+          <p>Cada carteira pode pedir <b style="color:var(--green)">5 CEDUCOIN</b> de teste, uma vez, para experimentar a rede.</p>
+        </div>
+        <button class="econ-close" onclick="closeEconModal('airdrop')">✕</button>
+      </div>
+      <div class="econ-info-row">
+        <div class="econ-info-box">
+          <div class="val">5</div>
+          <div class="lbl">CEDUCOIN de teste</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val" id="airdropPoolPct">—</div>
+          <div class="lbl">Reserva disponível</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val">1 vez</div>
+          <div class="lbl">por endereço</div>
+        </div>
+      </div>
+      <div class="econ-steps">
+        <div class="econ-step">
+          <div class="econ-step-num">1</div>
+          <div class="econ-step-txt"><b>Abra a sua carteira</b> e copie o endereço público (começa com CAPS…).</div>
+        </div>
+        <div class="econ-step">
+          <div class="econ-step-num">2</div>
+          <div class="econ-step-txt"><b>Cole o endereço</b> abaixo e peça. Cada endereço recebe uma vez só.</div>
+        </div>
+        <div class="econ-step">
+          <div class="econ-step-num">3</div>
+          <div class="econ-step-txt"><b>Espere o bloco fechar.</b> O saldo aparece alguns segundos depois, e já dá para enviar.</div>
+        </div>
+      </div>
+      <label>Endereço da carteira</label>
+      <input id="airdropAddress" placeholder="CAPSxxxxxxxxxxxxxxxxxxxx"
+        style="width:100%;font-family:'JetBrains Mono',monospace;" />
+      <div class="actions" style="margin-top:14px;justify-content:flex-start;gap:10px;">
+        <button class="btn-primary" onclick="doAirdrop()">🎁 Pedir moedas de teste</button>
+      </div>
+      <div id="airdropResult" class="econ-result"></div>
+    </div>
+  </div>
+
+  <!-- MODAL NODE -->
+  <div id="econModalNode" class="econ-modal" onclick="if(event.target===this)closeEconModal('node')">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div>
+          <h2>🖥️ Registrar um nó</h2>
+          <p>Ligue um nó, ajude a manter a rede de teste no ar e receba moedas de teste pelas provas respondidas.</p>
+        </div>
+        <button class="econ-close" onclick="closeEconModal('node')">✕</button>
+      </div>
+      <div class="econ-info-row">
+        <div class="econ-info-box">
+          <div class="val" style="color:#a78bfa">+20</div>
+          <div class="lbl">CEDUCOIN de teste ao entrar</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val">0.001</div>
+          <div class="lbl">CEDU / GB / prova</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val">diário</div>
+          <div class="lbl">Pagamento por prova</div>
+        </div>
+      </div>
+      <div
+        style="background:rgba(90,139,255,.07);border:1px solid rgba(90,139,255,.2);border-radius:12px;padding:14px;margin-bottom:18px;">
+        <div style="font-size:12px;color:#a78bfa;font-weight:600;margin-bottom:6px;">Como funciona</div>
+        <div class="econ-step-txt">Você roda o <code style="display:inline;padding:1px 6px;">capsula-node.py</code> no
+          seu computador. A cada heartbeat a rede desafia seu node a provar que está guardando os fragmentos. Cada prova
+          aprovada gera tokens.</div>
+      </div>
+      <label>Endereço da carteira (para receber as recompensas)</label>
+      <input id="nodeRegAddress" placeholder="CAPSxxxxxxxxxxxxxxxxxxxx"
+        style="width:100%;font-family:'JetBrains Mono',monospace;" />
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Não tem carteira? Crie em "Minha carteira" e copie
+        o endereço público.</div>
+      <label style="margin-top:14px;">URL pública do node <span style="color:var(--muted);font-weight:400;">(seu
+          IP:porta)</span></label>
+      <input id="nodeRegUrl" placeholder="http://meu-ip:8001" style="width:100%;" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+        <div><label>Storage disponível (GB)</label><input id="nodeRegStorage" type="number" value="10" min="1"
+            max="10000" style="width:100%;" /></div>
+        <div><label>Versão do software</label><input id="nodeRegVersion" value="0.1.0" style="width:100%;" /></div>
+      </div>
+      <div class="actions" style="margin-top:18px;justify-content:flex-start;gap:10px;">
+        <button class="btn-primary" onclick="doNodeRegister()">🖥️ Registrar Node</button>
+      </div>
+      <div id="nodeRegResult" class="econ-result"></div>
+      <details style="margin-top:18px;border:1px solid var(--border);border-radius:10px;padding:12px;">
+        <summary style="cursor:pointer;font-size:12px;color:var(--muted);font-weight:600;">▶ Como iniciar o node (linha
+          de comando)</summary>
+        <pre id="cxNoComando" style="margin:10px 0 0;font-size:11px;color:var(--muted);white-space:pre-wrap;">python capsula-node.py start \
+  --bootstrap ENDEREÇO-DESTE-SITE \
+  --port 8001 \
+  --storage 50 \
+  --address SEU_ENDEREÇO_CAPS</pre>
+      </details>
+    </div>
+  </div>
+
+  <!-- MODAL COMPRAR CEDUCOIN -->
+  <div id="econModalBuy" class="econ-modal" onclick="if(event.target===this)closeEconModal('buy')">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div>
+          <h2>💳 Comprar CEDUCOIN</h2>
+          <p>1 CEDUCOIN = R$ 2,00 · Receba instantaneamente na sua carteira após confirmação.</p>
+        </div>
+        <button class="econ-close" onclick="closeEconModal('buy')">✕</button>
+      </div>
+      <div class="econ-info-row" style="margin-bottom:14px;">
+        <div class="econ-info-box">
+          <div class="val" style="font-size:16px;">R$ 2,00</div>
+          <div class="lbl">por CEDUCOIN</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val" style="font-size:16px;">0,05</div>
+          <div class="lbl">CEDU / GB de upload</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val" id="buySupplyPct">—</div>
+          <div class="lbl">Supply restante</div>
+        </div>
+      </div>
+      <label>Endereço da carteira que receberá os tokens</label>
+      <input id="buyAddress" placeholder="CAPSxxxxxxxxxxxxxxxxxxxx"
+        style="width:100%;font-family:'JetBrains Mono',monospace;" oninput="updateBuyTotal()" />
+      <label style="margin-top:12px;">Quantidade de CEDUCOIN</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="buyAmount" type="number" value="50" min="1" step="1" style="flex:1;" oninput="updateBuyTotal()" />
+        <div
+          style="padding:8px 14px;background:var(--panel);border:1px solid var(--border);border-radius:10px;font-size:13px;white-space:nowrap;">
+          = R$ <span id="buyTotalBrl">100,00</span></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn-mini btn-ghost" onclick="setBuyAmount(10)">10 CEDU</button>
+        <button class="btn-mini btn-ghost" onclick="setBuyAmount(50)">50 CEDU</button>
+        <button class="btn-mini btn-ghost" onclick="setBuyAmount(100)">100 CEDU</button>
+        <button class="btn-mini btn-ghost" onclick="setBuyAmount(500)">500 CEDU</button>
+      </div>
+      <div class="pay-tabs" style="margin-top:20px;">
+        <div class="pay-tab active" id="payTabPix" onclick="switchPayTab('pix')">🏦 Pix</div>
+        <div class="pay-tab" id="payTabBtc" onclick="switchPayTab('btc')">₿ Bitcoin</div>
+      </div>
+      <div class="pay-panel active" id="payPanelPix">
+        <button class="btn-primary" style="width:100%;" onclick="doCreateOrder()">Gerar ordem Pix</button>
+        <div id="pixOrderBox" class="econ-pix-box">
+          <div style="font-size:12px;color:var(--muted);font-weight:600;">Ordem gerada — transfira e aguarde confirmação
+          </div>
+          <div style="margin-top:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div style="font-size:11px;color:var(--muted);">ID da ordem</div><code id="pixOrderId"
+                style="font-size:12px;display:inline;padding:1px 6px;"></code>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);">Valor</div><span id="pixOrderBrl"
+                style="font-weight:700;color:var(--green);"></span>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);">Expira em</div><span id="pixOrderExp"
+                style="font-size:12px;"></span>
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Chave Pix (transferir exatamente o valor
+              acima)</div>
+            <div class="econ-pix-key" id="pixKeyDisplay"></div>
+            <button class="btn-mini btn-ghost" style="margin-top:8px;" onclick="copyPixKey()">Copiar chave</button>
+          </div>
+          <div style="margin-top:12px;font-size:11px;color:var(--muted);">Coloque o ID da ordem no campo
+            "Mensagem/Identificador" da transferência Pix. Após o pagamento, clique em verificar.</div>
+          <div class="actions" style="margin-top:10px;justify-content:flex-start;">
+            <button class="btn-ghost btn-mini" onclick="checkOrderStatus()">🔄 Verificar pagamento</button>
+          </div>
+          <div id="pixOrderStatus" class="econ-result" style="margin-top:8px;"></div>
+        </div>
+      </div>
+      <div class="pay-panel" id="payPanelBtc">
+        <div style="text-align:center;padding:30px 20px;color:var(--muted);">
+          <div style="font-size:32px;margin-bottom:12px;">₿</div>
+          <div style="font-weight:600;color:var(--text);margin-bottom:8px;">Pagamento via Bitcoin</div>
+          <div style="font-size:13px;">Em breve. Por enquanto use Pix para comprar CEDUCOIN.</div>
+        </div>
+      </div>
+      <div id="buyResult" class="econ-result"></div>
+    </div>
+  </div>
+
+  <!-- MODAL VENDER CEDUCOIN -->
+  <div id="econModalSell" class="econ-modal" onclick="if(event.target===this)closeEconModal('sell')">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div>
+          <h2>💵 Vender CEDUCOIN</h2>
+          <p>Troque seus CEDUCOIN por reais na sua chave Pix.</p>
+        </div>
+        <button class="econ-close" onclick="closeEconModal('sell')">✕</button>
+      </div>
+
+      <div class="econ-info-row" style="margin-bottom:14px;">
+        <div class="econ-info-box">
+          <div class="val" id="sellPriceBrl" style="font-size:16px;">—</div>
+          <div class="lbl">Recompra por CEDUCOIN</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val" id="sellSaldo" style="font-size:16px;">—</div>
+          <div class="lbl">Seu saldo</div>
+        </div>
+        <div class="econ-info-box">
+          <div class="val" id="sellCaixa" style="font-size:16px;">—</div>
+          <div class="lbl">Caixa disponível hoje</div>
+        </div>
+      </div>
+
+      <div id="sellSpreadAviso"
+        style="display:none;font-size:12px;color:var(--muted);border:1px solid var(--border);border-left:3px solid #f59e0b;border-radius:8px;padding:10px 12px;margin-bottom:14px;line-height:1.5;">
+      </div>
+
+      <label>Quantidade de CEDUCOIN a vender</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="sellAmount" type="number" value="10" min="0" step="1" style="flex:1;" oninput="updateSellTotal()" />
+        <div
+          style="padding:8px 14px;background:var(--panel);border:1px solid var(--border);border-radius:10px;font-size:13px;white-space:nowrap;">
+          = R$ <span id="sellTotalBrl">0,00</span></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn-mini btn-ghost" onclick="setSellAmount(10)">10 CEDU</button>
+        <button class="btn-mini btn-ghost" onclick="setSellAmount(50)">50 CEDU</button>
+        <button class="btn-mini btn-ghost" onclick="setSellAmount(100)">100 CEDU</button>
+        <button class="btn-mini btn-ghost" onclick="setSellAmountMax()">Tudo</button>
+      </div>
+
+      <label style="margin-top:12px;">Sua chave Pix (onde você vai receber)</label>
+      <input id="sellPixKey" placeholder="CPF, e-mail, telefone ou chave aleatória" style="width:100%;" />
+
+      <button class="btn-primary" style="width:100%;margin-top:16px;" onclick="doCreateSellOrder()">
+        Criar ordem de venda
+      </button>
+
+      <div id="sellOrderBox" class="econ-pix-box" style="display:none;">
+        <div style="font-size:12px;color:var(--muted);font-weight:600;">Ordem criada — moedas travadas, aguardando o
+          Pix</div>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div>
+            <div style="font-size:11px;color:var(--muted);">ID da ordem</div><code id="sellOrderId"
+              style="font-size:12px;display:inline;padding:1px 6px;"></code>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);">Você recebe</div><span id="sellOrderBrl"
+              style="font-weight:700;color:var(--green);"></span>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);">Prazo do pagamento</div><span id="sellOrderPrazo"
+              style="font-size:12px;"></span>
+          </div>
+        </div>
+        <div style="margin-top:12px;font-size:11px;color:var(--muted);line-height:1.6;">
+          Os CEDUCOIN saíram da sua carteira e estão travados até a ordem fechar. Se o Pix não cair dentro do prazo,
+          use o botão abaixo para cancelar e recuperar as moedas.
+        </div>
+        <div class="actions" style="margin-top:10px;justify-content:flex-start;gap:8px;flex-wrap:wrap;">
+          <button class="btn-ghost btn-mini" onclick="checkSellOrderStatus()">🔄 Verificar pagamento</button>
+          <button class="btn-ghost btn-mini" onclick="cancelSellOrder()">↩️ Cancelar e recuperar moedas</button>
+        </div>
+        <div id="sellOrderStatus" class="econ-result" style="margin-top:8px;"></div>
+      </div>
+
+      <div style="margin-top:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:12px;color:var(--muted);font-weight:600;">Suas ordens de venda</div>
+          <button class="btn-mini btn-ghost" onclick="loadMinhasVendas()">Atualizar</button>
+        </div>
+        <div id="sellHistorico" style="margin-top:8px;font-size:12px;color:var(--muted);">—</div>
+      </div>
+
+      <div id="sellResult" class="econ-result"></div>
+    </div>
+  </div>
+
+
+  <!-- MODAL ASSINAR DOCUMENTO
+       Antes era a sign.html: uma página separada, aberta direto do nó do dono do
+       documento, fora do verificador, onde quem assinava colava a própria seed. -->
+  <div id="assinaturaModal" class="econ-modal" onclick="if(event.target===this)fecharAssinatura()">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div>
+          <h2>✍️ Assinar documento</h2>
+          <p>Revise, confira o conteúdo e assine. A sua seed fica neste navegador.</p>
+        </div>
+        <button class="econ-close" onclick="fecharAssinatura()">✕</button>
+      </div>
+
+      <div id="assinaturaAviso" hidden
+        style="font-size:13px;line-height:1.5;border:1px solid #f87171;background:rgba(248,113,113,.08);border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+        <b>Você abriu este link direto do nó de outra pessoa, sem o verificador.</b> Não há como saber se
+        esta tela é a oficial. Abra o verificador do Capsula no seu computador e cole o link lá.
+      </div>
+
+      <div id="assinaturaStatus" class="muted" style="font-size:13px;">Carregando documento…</div>
+
+      <div id="assinaturaDoc" hidden>
+        <div class="econ-info-row" style="margin-bottom:12px;">
+          <div class="econ-info-box"><div class="val" id="assinaturaArquivo" style="font-size:14px;word-break:break-all;">—</div><div class="lbl">Arquivo</div></div>
+          <div class="econ-info-box"><div class="val" id="assinaturaModo" style="font-size:14px;">—</div><div class="lbl">Acesso</div></div>
+          <div class="econ-info-box"><div class="val" id="assinaturaContrato" style="font-size:14px;">—</div><div class="lbl">Contrato</div></div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">Dono do documento</div>
+        <code id="assinaturaDono" style="font-size:12px;"></code>
+        <div style="font-size:12px;color:var(--muted);margin-top:8px;">Hash do conteúdo (file_hash)</div>
+        <code id="assinaturaFileHash" style="font-size:11px;word-break:break-all;"></code>
+
+        <div style="margin-top:16px;font-weight:600;font-size:13px;">Conteúdo</div>
+        <div id="assinaturaConteudo" style="font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5;"></div>
+        <div id="assinaturaConferencia" style="font-size:13px;margin-top:8px;"></div>
+        <div id="assinaturaPreview" style="margin-top:10px;"></div>
+
+        <div style="margin-top:16px;font-weight:600;font-size:13px;">Assinaturas</div>
+        <div id="assinaturaLista" style="font-size:12px;margin-top:6px;"></div>
+
+        <label style="margin-top:14px;">Seu papel</label>
+        <select id="assinaturaPapel" style="width:100%;">
+          <option value="cliente">Cliente</option>
+          <option value="advogado">Advogado / Representante</option>
+          <option value="signer">Signatário</option>
+        </select>
+        <div id="assinaturaPapelNota" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+        <button class="btn-primary" style="width:100%;margin-top:12px;" onclick="assinaturaAssinar()">Assinar documento</button>
+        <div id="assinaturaResultado" class="econ-result"></div>
+      </div>
+    </div>
+  </div>
+  <script src="chaves.js?v=6"></script>
+  <script src="app.js?v=11"></script>
+  <script>
+    // Entrada x painel. O endereço diz onde a pessoa está: #painel/wallet,
+    // #painel/chat, #painel/explorer, #painel/node. Qualquer outro é a entrada.
+    (function () {
+      var ABAS = ['wallet', 'chat', 'explorer', 'node'];
+
+      function sincroniza() {
+        var h = location.hash.replace(/^#/, '');
+        var noPainel = h === 'painel' || h.indexOf('painel/') === 0;
+        document.body.classList.toggle('modo-painel', noPainel);
+        if (!noPainel) return;
+        var aba = h.split('/')[1] || 'wallet';
+        if (ABAS.indexOf(aba) < 0) aba = 'wallet';
+        if (typeof showTab === 'function') showTab(aba);
+        if (aba === 'node') document.getElementById('btnNodeRefresh')?.click();
+        window.scrollTo(0, 0);
+      }
+
+      window.abrirPainel = function (aba) {
+        var alvo = '#painel/' + (aba || 'wallet');
+        if (location.hash === alvo) sincroniza();
+        else location.hash = alvo;
+      };
+
+      window.voltarEntrada = function () {
+        history.pushState(null, '', location.pathname + location.search);
+        sincroniza();
+        window.scrollTo(0, 0);
+      };
+
+      function enderecoAberto() {
+        var a = (document.getElementById('addr')?.textContent || '').trim();
+        return /^CAPS[0-9a-f]{20,}$/i.test(a) ? a : '';
+      }
+
+      window.pedirMoedasDeTeste = function () {
+        var campo = document.getElementById('airdropAddress');
+        var a = enderecoAberto();
+        if (campo && a) campo.value = a;
+        openEconModal('airdrop');
+      };
+
+      window.abrirSerNo = function () {
+        var campo = document.getElementById('nodeRegAddress');
+        var a = enderecoAberto();
+        if (campo && a && !campo.value) campo.value = a;
+        var cmd = document.getElementById('cxNoComando');
+        if (cmd && /^https?:/i.test(location.origin)) cmd.textContent = cmd.textContent.replace('ENDEREÇO-DESTE-SITE', location.origin);
+        openEconModal('node');
+      };
+
+      window.addEventListener('hashchange', sincroniza);
+      window.addEventListener('popstate', sincroniza);
+      sincroniza();
+
+      // Rede ao vivo, na entrada
+      var BASE = window.CAPSULA_API_BASE || '';
+      function poe(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+      function milhar(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+      async function rede() {
+        if (document.body.classList.contains('modo-painel')) return;
+        var vivo = document.getElementById('cxVivo');
+        try {
+          var r = await fetch(BASE + '/consenso/status', { cache: 'no-store' });
+          if (!r.ok) throw new Error('status ' + r.status);
+          var d = await r.json();
+          poe('cxAltura', milhar(d.altura));
+          poe('cxRedeNome', d.rede || '-');
+          poe('cxValidadores', d.validadores);
+          poe('cxNoValidadores', d.validadores);
+          poe('cxPendentes', d.pendentes);
+          if (vivo) vivo.className = 'cx-vivo ok';
+          poe('cxVivoTexto', 'rede no ar');
+        } catch (e) {
+          if (vivo) vivo.className = 'cx-vivo erro';
+          poe('cxVivoTexto', 'sem resposta do nó');
+        }
+        try {
+          var n = await (await fetch(BASE + '/nodes', { cache: 'no-store' })).json();
+          var q = typeof n.count === 'number' ? n.count : (n.nodes || []).length;
+          poe('cxNos', q);
+          poe('cxNoNos', q);
+        } catch (e) { }
+      }
+      rede();
+      setInterval(rede, 20000);
+    })();
+  </script>
+
+</body>
+
+</html>

@@ -1,0 +1,25 @@
+{
+  "template_id": "sla",
+  "name": "Contrato com SLA e Penalidade Automática",
+  "description": "Contrato de prestação de serviço com Acordo de Nível de Serviço. Violações registradas via SLA_BREACH_RECORDED disparam penalidade automática e encerram o contrato como failed.",
+  "roles": ["client", "provider"],
+  "required_signatures": ["client", "provider"],
+  "escrow": {
+    "token": "CEDUCOIN",
+    "required": true
+  },
+  "flow": [
+    "awaiting_signatures → (ambos assinam) → awaiting_funds",
+    "awaiting_funds → (client deposita) → active",
+    "active → (entrega aceita) → executing → completed",
+    "active → (violação de SLA) → failed"
+  ],
+  "params_schema": {
+    "title":               {"type": "string", "required": true,  "label": "Título do serviço"},
+    "amount":              {"type": "int",    "required": true,  "label": "Valor em CEDUCOIN"},
+    "sla_uptime_percent":  {"type": "number", "required": false, "label": "Uptime mínimo garantido (%)"},
+    "sla_penalty_percent": {"type": "number", "required": false, "label": "Penalidade por violação (% do valor)"},
+    "deadline_ts":         {"type": "number", "required": false, "label": "Prazo final (Unix timestamp)"},
+    "description":         {"type": "string", "required": false, "label": "Descrição do serviço"}
+  }
+}
