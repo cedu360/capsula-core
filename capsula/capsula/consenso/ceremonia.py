@@ -147,7 +147,7 @@ def criar(pasta: Path, quantidade: int, nome: str = "capsula",
     (d / "LEIA-ME.txt").write_text(
         _leia_me(nome, "operador", "CAPSULA_OPERADOR_CHAVE", porta, quorum, quantidade)
         + "\r\nO operador não vota em bloco: ele assina os fatos que nenhum nó consegue\r\n"
-          "conferir sozinho (Pix recebido, recompensa de armazenamento, airdrop).\r\n",
+          "conferir sozinho (Pix recebido, recompensa de armazenamento).\r\n",
         encoding="utf-8")
     pastas.append(d)
 

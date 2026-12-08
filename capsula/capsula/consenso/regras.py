@@ -12,8 +12,11 @@ DINHEIRO (TOKEN_MINT, TOKEN_TRANSFER, TOKEN_BURN)
     assinada no navegador com o mesmo destino e valor;
   - saída de ESCROW de loja segue a máquina de estados do escrow, recalculada da
     chain: só paga a quem o estado manda, o valor da ordem, uma vez;
-  - saída de qualquer outro endereço do protocolo (pools, escrow de contratos)
-    precisa da assinatura do operador.
+  - saída da pool de AIRDROP tem regra própria, que todo nó confere sem
+    depender do operador: 5 CEDU, para um endereço de usuário, uma vez por
+    endereço (AIRDROP_GRANTED só depois dessa saída, uma vez);
+  - saída de qualquer outro endereço do protocolo (outras pools, escrow de
+    contratos) precisa da assinatura do operador.
 
 AÇÕES
   - evento que aponta um usuário como autor precisa da prova assinada por ele;
@@ -68,6 +71,11 @@ CAMPO_AUTOR = {"POST_CREATED": "autor", "POST_DELETED": "autor", "POST_COMMENTED
                "POST_LIKED": "quem", "LISTING_CREATED": "vendedor", "LISTING_UPDATED": "vendedor",
                "LISTING_PAUSED": "vendedor", "LISTING_CLOSED": "vendedor"}
 FUTURO_TOLERADO = 30.0
+# Airdrop de boas-vindas. Fixo aqui pelo mesmo motivo das taxas: é regra da rede.
+# tests/test_consenso_regras.py confere que bate com o padrão da API.
+AIRDROP_POOL = "CAPS_POOL_AIRDROP"
+AIRDROP_VALOR = 5.0
+AIRDROP_MOTIVO = "airdrop_welcome"
 # Idade da prova (ts da requisição assinada) em relação ao horário do bloco.
 # O nó recusa pedido com mais de 5 minutos (auth/requisicao_assinada.JANELA_SEGUNDOS),
 # mas isso vale só nele. Aqui vale para a rede: um nó que guardasse um pedido
@@ -91,10 +99,13 @@ class Estado:
     eventos: set = field(default_factory=set)
     escrow: dict = field(default_factory=dict)       # order_id -> [eventos]
     escrow_pago: set = field(default_factory=set)
+    airdrop: set = field(default_factory=set)          # endereços que já receberam
+    airdrop_registrado: set = field(default_factory=set)  # AIRDROP_GRANTED já na chain
 
     def copia(self) -> "Estado":
         return Estado(self.altura, self.hash, self.ts, dict(self.saldos), set(self.nonces),
-                      set(self.eventos), {k: list(v) for k, v in self.escrow.items()}, set(self.escrow_pago))
+                      set(self.eventos), {k: list(v) for k, v in self.escrow.items()}, set(self.escrow_pago),
+                      set(self.airdrop), set(self.airdrop_registrado))
 
 
 def _rota(prova: dict) -> str:
@@ -223,6 +234,34 @@ def _saida_de_escrow(est: Estado, blc: _Bloco, ev: dict, frm: str, micro: int, c
     est.escrow_pago.add(order_id)
 
 
+def _saida_de_airdrop(est: Estado, tipo: str, meta: dict, micro: int) -> None:
+    """Regra própria da pool de airdrop: vale mesmo com a assinatura do operador."""
+    para = str(meta.get("to") or "")
+    if tipo != "TOKEN_TRANSFER" or str(meta.get("reason") or "") != AIRDROP_MOTIVO:
+        raise BlocoInvalido("saída da pool de airdrop que não é airdrop")
+    if micro != A.para_micro(AIRDROP_VALOR):
+        raise BlocoInvalido("airdrop com valor diferente de %s CEDU" % AIRDROP_VALOR)
+    if not A.eh_endereco_usuario(para):
+        raise BlocoInvalido("airdrop para endereço que não é de usuário")
+    if para in est.airdrop:
+        raise BlocoInvalido("airdrop repetido para o mesmo endereço")
+    est.airdrop.add(para)
+
+
+def _registro_de_airdrop(est: Estado, ev: dict, meta: dict) -> None:
+    """AIRDROP_GRANTED só depois da saída da pool para o mesmo endereço (no mesmo bloco ou antes), uma vez."""
+    quem = str(ev.get("address") or "")
+    if str(meta.get("to") or "") != quem or quem in est.airdrop_registrado:
+        raise BlocoInvalido("registro de airdrop repetido ou para outro endereço")
+    try:
+        valor = A.para_micro(meta.get("amount"))
+    except (TypeError, ValueError):
+        raise BlocoInvalido("valor inválido")
+    if quem not in est.airdrop or valor != A.para_micro(AIRDROP_VALOR):
+        raise BlocoInvalido("registro de airdrop sem o airdrop antes dele")
+    est.airdrop_registrado.add(quem)
+
+
 def _acao_de_escrow(est: Estado, blc: _Bloco, ev: dict, config: RedeConfig) -> None:
     from capsula.marketplace import escrow as E
     meta = ev.get("meta") or {}
@@ -308,6 +347,8 @@ def aplicar_evento(est: Estado, blc: _Bloco, ev: dict, eventos_do_bloco: list, c
             _justificar_debito(est, blc, ev, eventos_do_bloco, frm, micro)
         elif frm.startswith("ESCROW_"):
             _saida_de_escrow(est, blc, ev, frm, micro, config)
+        elif frm == AIRDROP_POOL:
+            _saida_de_airdrop(est, tipo, meta, micro)
         elif not _autoridade(est, blc, ev, config):
             raise BlocoInvalido(f"saída de {frm} sem assinatura do operador")
         if est.saldos.get(frm, 0) < micro:
@@ -324,6 +365,11 @@ def aplicar_evento(est: Estado, blc: _Bloco, ev: dict, eventos_do_bloco: list, c
 
     if tipo in ESCROW_TIPOS:
         _acao_de_escrow(est, blc, ev, config)
+        est.eventos.add(eid)
+        return
+
+    if tipo == "AIRDROP_GRANTED":
+        _registro_de_airdrop(est, ev, meta)
         est.eventos.add(eid)
         return
 

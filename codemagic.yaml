@@ -55,6 +55,17 @@ workflows:
     name: Capsula iOS - TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 60
+    # Também dispara sozinho quando o arquivo apps/ios-native/SOBE muda no ramo do app.
+    # Esse arquivo só é alterado quando o Carlos diz "sobe": os outros pushes não geram build.
+    triggering:
+      events: [push]
+      branch_patterns:
+        - pattern: 'claude/carteira-app'
+          include: true
+    when:
+      changeset:
+        includes:
+          - 'apps/ios-native/SOBE'
     integrations:
       app_store_connect: 3Tap API
     environment:
@@ -85,3 +96,8 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+        # "Equipe" é o grupo interno; "Público" é o do link aberto e passa pela revisão beta da Apple
+        beta_groups:
+          - Equipe
+          - Público
+        # o texto "o que testar" é gravado pela API depois que a Apple processa a build

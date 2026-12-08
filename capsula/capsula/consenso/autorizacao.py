@@ -15,7 +15,8 @@ nós só teriam a palavra dele. Três provas, cada uma para um caso:
           "1000 CEDU para mim" com a assinatura (válida) do pedido.
 
   _autoridade      assinatura do OPERADOR sobre o evento inteiro, para fatos que
-          nenhum nó consegue verificar: Pix recebido, recompensa, airdrop.
+          nenhum nó consegue verificar: Pix recebido, recompensa. (O airdrop
+          tem regra própria em regras.py, que todo nó confere.)
           LIMITE CONHECIDO: os outros nós conferem QUEM assinou, não o fato.
           Antes de a rede ter nós de pessoas diferentes, isso precisa de uma
           regra que outro nó consiga repetir.

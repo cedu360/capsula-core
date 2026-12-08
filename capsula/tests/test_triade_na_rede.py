@@ -172,7 +172,7 @@ def test_regras_do_consenso_aceitam_o_bloco_da_triade():
                                       "reason": "transfer_gas"}, prova, tx)]
 
     est = R.aplicar_bloco(R.Estado(), construir_genesis(cfg), cfg)
-    est = aplica(est, [evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": quem.address,
+    est = aplica(est, [evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": quem.address,
                                                  "amount": 100.0}, do_operador=True)])
     est = aplica(est, transferencia(BOB.address, 10))
     assert est.saldos.get(BOB.address, 0) == 10 * AUT.MICRO

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Política de privacidade do app Capsula Carteira e do site da Capsula: o que fica no aparelho, o que vai para a rede e o que fica público." />
+  <title>Privacidade · Capsula</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="site.css?v=2">
+</head>
+
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Capsula, página inicial">
+      <div class="brand-logo"><img src="logo.svg" alt="" /></div>
+      <div>
+        <div class="brand-name">Capsula</div>
+        <div class="brand-sub">Modelo de criptografia · versão beta</div>
+      </div>
+    </a>
+    <nav class="cx-nav" aria-label="Seções do site">
+      <a href="./#modelo">A criptografia</a>
+      <a href="carteira.html">A carteira por dentro</a>
+      <a href="tecnica.html">Página técnica</a>
+      <a href="./#no">Ser um nó</a>
+      <a href="./#app">App</a>
+    </nav>
+    <div class="cx-topo-acoes">
+      <a class="cx-btn cx-btn-cheio cx-btn-p" href="./#painel/wallet">Abrir carteira</a>
+    </div>
+  </header>
+
+  <main class="cx-doc">
+    <div class="cx-doc-abre">
+      <div class="cx-olho">Política de privacidade</div>
+      <h1 class="cx-h1">O que o app guarda, o que envia <em>e o que fica público.</em></h1>
+      <p class="cx-lide">Esta página vale para o app Capsula Carteira (iPhone e Android) e para este site. Resumo: o app não tem conta nem cadastro, não mostra anúncios e não rastreia você. As 24 palavras ficam só no seu aparelho. O que a carteira faz na rede fica numa lista pública, como em qualquer blockchain. Atualizada em 7 de dezembro de 2026.</p>
+    </div>
+
+    <div class="cx-doc-corpo">
+      <nav class="cx-indice" aria-label="Partes">
+        <b>Nesta página</b>
+        <a href="#p1">1. O que o app não faz</a>
+        <a href="#p2">2. O que fica só no seu aparelho</a>
+        <a href="#p3">3. A câmera</a>
+        <a href="#p4">4. O que o app envia para a rede</a>
+        <a href="#p5">5. O que fica público</a>
+        <a href="#p6">6. O que o nó enxerga</a>
+        <a href="#p7">7. Este site</a>
+        <a href="#p8">8. Seus pedidos e contato</a>
+      </nav>
+
+      <article class="cx-texto">
+<section id="p1">
+  <div class="cx-cap">Parte 1</div>
+  <h2>O que o app não faz</h2>
+  <ul>
+    <li>Não pede nome, e-mail, telefone nem documento. Não existe conta nem login.</li>
+    <li>Não tem anúncios, nem programas de medição ou de rastreio de terceiros.</li>
+    <li>Não lê seus contatos, sua localização nem sua galeria de fotos.</li>
+    <li>Não vende nem repassa dados a ninguém.</li>
+  </ul>
+</section>
+
+<section id="p2">
+  <div class="cx-cap">Parte 2</div>
+  <h2>O que fica só no seu aparelho</h2>
+  <ul>
+    <li><strong>As 24 palavras da carteira.</strong> Ficam guardadas cifradas no cofre do próprio sistema
+      (Keychain no iPhone, Keystore no Android), só naquele aparelho. Não vão para a rede, nem para o projeto.</li>
+    <li><strong>Face ID, digital e senha do aparelho.</strong> Servem para abrir a carteira guardada sem digitar as
+      palavras de novo. A conferência é feita pelo sistema do aparelho: o app só recebe a resposta "abriu" ou
+      "não abriu", nunca o seu rosto ou a sua digital.</li>
+    <li><strong>Suas conversas já lidas.</strong> Depois que o app abre uma mensagem, ela fica guardada no
+      aparelho e é apagada do nó.</li>
+  </ul>
+  <p>Apagar o app apaga tudo isso do aparelho. Sem as 24 palavras anotadas, a carteira não volta.</p>
+</section>
+
+<section id="p3">
+  <div class="cx-cap">Parte 3</div>
+  <h2>A câmera</h2>
+  <p>O app pede a câmera em dois momentos, e só quando você toca no botão:</p>
+  <ul>
+    <li>para ler um código QR (um endereço ou as palavras impressas);</li>
+    <li>se você quiser, para tirar uma foto que é misturada ao sorteio de uma carteira nova.</li>
+  </ul>
+  <p>A foto do sorteio é usada na hora e descartada. Ela não é guardada nem enviada.</p>
+</section>
+
+<section id="p4">
+  <div class="cx-cap">Parte 4</div>
+  <h2>O que o app envia para a rede</h2>
+  <p>O app conversa só com o nó da rede Capsula. Para a carteira funcionar, ele envia:</p>
+  <ul>
+    <li>o <strong>endereço</strong> da carteira, para consultar saldo e histórico;</li>
+    <li>os <strong>pedidos assinados</strong> (por exemplo, um envio de moedas), com a chave pública e a assinatura;</li>
+    <li>as <strong>mensagens entre carteiras</strong>, já trancadas no aparelho. O nó guarda a mensagem fechada
+      até o destinatário abrir e depois apaga. Ele não tem como ler o conteúdo, mas vê de qual endereço para qual
+      endereço ela vai;</li>
+    <li>a <strong>chave de trancar</strong> pública da carteira, para que outras carteiras possam escrever para ela.</li>
+  </ul>
+  <p>As 24 palavras e as chaves secretas nunca fazem parte desses pedidos.</p>
+</section>
+
+<section id="p5">
+  <div class="cx-cap">Parte 5</div>
+  <h2>O que fica público</h2>
+  <p>A rede é uma blockchain. Endereços, saldos, envios e os blocos ficam numa lista pública que qualquer pessoa
+    pode ler na aba <a href="./#painel/explorer">Blocos</a>, e que não pode ser apagada nem corrigida depois.</p>
+  <p>Um endereço não leva o seu nome. Mas quem souber que um endereço é seu consegue ver tudo o que ele fez.</p>
+</section>
+
+<section id="p6">
+  <div class="cx-cap">Parte 6</div>
+  <h2>O que o nó enxerga</h2>
+  <p>Como todo serviço na internet, o nó recebe o endereço IP de quem faz o pedido.</p>
+  <ul>
+    <li>No pedido de moedas de teste, o IP é anotado junto do pedido para limitar pedidos repetidos. Ele fica
+      guardado no nó e não aparece na lista pública.</li>
+    <li>O nó deste site roda em serviços de hospedagem (Railway e Cloudflare), que também registram o IP e o
+      horário dos acessos nos próprios sistemas.</li>
+  </ul>
+  <p>A rede é aberta: outras pessoas podem rodar nós. Se você apontar o app para outro nó, quem responde por
+    aquele nó é quem o mantém.</p>
+</section>
+
+<section id="p7">
+  <div class="cx-cap">Parte 7</div>
+  <h2>Este site</h2>
+  <ul>
+    <li>A carteira do site roda no seu navegador. As 24 palavras não são enviadas ao nó e o site não as guarda
+      depois que você entra: ao fechar ou recarregar a página, é preciso digitá-las de novo.</li>
+    <li>O site não usa cookies de rastreio nem programas de medição.</li>
+    <li>As letras do site são carregadas do Google Fonts, então o Google recebe o IP de quem abre a página.</li>
+  </ul>
+</section>
+
+<section id="p8">
+  <div class="cx-cap">Parte 8</div>
+  <h2>Seus pedidos e contato</h2>
+  <p>O projeto não tem cadastro seu para mostrar, corrigir ou apagar: o que existe é o que está descrito aqui.
+    O que está no aparelho você apaga removendo a carteira ou o app. O que está na lista pública da rede não
+    pode ser apagado por ninguém.</p>
+  <p>Dúvidas sobre esta página: abra um pedido na
+    <a href="https://github.com/cedu360/capsula-key/issues" target="_blank" rel="noopener">página do projeto no GitHub</a>.
+    Nunca escreva suas 24 palavras num pedido.</p>
+  <p>Se esta política mudar, a data no alto da página muda junto.</p>
+  <div class="cx-nota limite">
+    <p><strong>Versão beta.</strong> A Capsula é um estudo de criptografia. A rede é de teste e as moedas não
+    têm valor. Nada nesta página afirma que o app ou o modelo são seguros.</p>
+  </div>
+</section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="cx-rodape">
+    <div class="cx-dentro">
+      <span>Capsula · modelo de criptografia · versão beta, na rede de teste</span>
+      <nav aria-label="Rodapé">
+        <a href="./">Início</a>
+        <a href="carteira.html">Como a carteira funciona</a>
+        <a href="tecnica.html">Página técnica</a>
+        <a href="./#painel/explorer">Blocos</a>
+        <a href="./#no">Ser um nó</a>
+        <a href="suporte.html">Suporte</a>
+        <a href="privacidade.html">Privacidade</a>
+        <a href="https://cedu360.github.io/capsula-key/" target="_blank" rel="noopener">Página do estudo no GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+</body>
+
+</html>

@@ -9,3 +9,4 @@ DerivedData/
 *.p8
 .env*
 App/Info.plist
+.kotlin/

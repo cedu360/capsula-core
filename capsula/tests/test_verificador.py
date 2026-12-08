@@ -158,7 +158,7 @@ def test_interface_oficial_passa():
         return
     r = _pipeline(FRONTEND)
     assert r["ok"], r
-    assert r["recursos"] == {"scripts": ["chaves.js", "app.js"], "estilos": ["styles.css"]}, r["recursos"]
+    assert r["recursos"] == {"scripts": ["chaves.js", "app.js"], "estilos": ["styles.css", "site.css"]}, r["recursos"]
     pag = r["pagina"]
     assert not re.search(r"<script\b[^>]*\bsrc\s*=", pag), "sobrou script buscado pelo navegador"
     assert 'window.CAPSULA_API_BASE="http://localhost:8001"' in pag

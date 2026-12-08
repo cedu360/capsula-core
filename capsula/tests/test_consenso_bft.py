@@ -122,7 +122,7 @@ def rodar_rodada(rede, relogio):
 
 
 def airdrop_pendente(no, para, valor=100.0):
-    ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": para, "amount": valor},
+    ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": para, "amount": valor},
                   operador=True)
     ok, _ = no.receber_evento(ev)
     assert ok
@@ -210,7 +210,7 @@ def test_golpe_certificado_com_votos_de_menos_ou_forjados():
     rede, relogio, cfg, chaves = montar_rede()
     obs = rede.nos["http://o0"]
     bloco = B.montar_bloco(2, obs.estado.hash, relogio(), [T.evento(
-        "TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": T.MALLORY.address, "amount": 5},
+        "TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": T.MALLORY.address, "amount": 5},
         operador=True)])
     voto = lambda k: {"validador": k.verify_key.encode().hex(), "assinatura": k.sign(B.mensagem_voto(2, bloco["hash"])).signature.hex()}
     dois = {"altura": 2, "hash": bloco["hash"], "votos": [voto(chaves[0]), voto(chaves[1])]}
@@ -250,7 +250,7 @@ def test_voto_travado_nao_assina_dois_blocos_na_mesma_altura():
         no = validadores(rede)[2]
 
     def proposta(valor):
-        ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": T.BOB.address,
+        ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": T.BOB.address,
                                          "amount": valor}, operador=True)
         b = B.montar_bloco(altura, no.estado.hash, relogio(), [ev])
         return {"bloco": b, "rodada": rodada, "propositor": prop,
@@ -272,7 +272,7 @@ def _proposta(cfg, chaves, no, altura, rodada, ts, valor):
     """Uma proposta legítima do propositor daquela rodada."""
     prop = cfg.propositor(altura, rodada)
     k = chaves[cfg.validadores.index(prop)]
-    ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": T.BOB.address,
+    ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": T.BOB.address,
                                      "amount": valor}, operador=True)
     b = B.montar_bloco(altura, no.estado.hash, ts, [ev])
     return {"bloco": b, "rodada": rodada, "propositor": prop,
@@ -350,7 +350,7 @@ def test_propositor_fora_da_vez_e_ignorado():
     altura, rodada = 2, no.rodada()
     da_vez = cfg.propositor(altura, rodada)
     intruso_i = next(i for i, v in enumerate(cfg.validadores) if v != da_vez)
-    ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": T.BOB.address,
+    ev = T.evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": T.BOB.address,
                                      "amount": 1}, operador=True)
     b = B.montar_bloco(altura, no.estado.hash, relogio(), [ev])
     p = {"bloco": b, "rodada": rodada, "propositor": cfg.validadores[intruso_i],

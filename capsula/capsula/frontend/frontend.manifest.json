@@ -2,30 +2,50 @@
   "versao": 1,
   "arquivos": {
     "app.js": {
-      "sha256": "ea3630b95c7c3d31999b0133aede09ff1ddd452fe76e078e5befdff937cf1c08",
-      "bytes": 214621
+      "sha256": "4e83706489bb638b4ab698f5891ef57e1517c97b7645166ec079ba73459351d8",
+      "bytes": 219364
+    },
+    "carteira.html": {
+      "sha256": "e554d3e22e3b19e51f7d2f5f9f0beb9e8241f0ceaea1513c723648d1b475d8be",
+      "bytes": 79002
     },
     "chaves.js": {
-      "sha256": "d1b76548ec2f54feb0b0f5cbb5998b479ca70a612d586d3aa2484f8a0d2c0f99",
-      "bytes": 34242
+      "sha256": "5903c6980ce5ca9d04a03aba073551386720689843dd222033bb3bd78c191451",
+      "bytes": 69300
     },
     "index.html": {
-      "sha256": "5e63b279fcb166136f33b7ff5ec3d774b6a767ee979c190fff74af71e358bde7",
-      "bytes": 108125
+      "sha256": "e74e3ceb408d51228d79a812ba046f87628ec2cde418ea49d89ed76f3c838e16",
+      "bytes": 126274
+    },
+    "privacidade.html": {
+      "sha256": "5ce22a056f0173b9acc85cd1a7f297a5d69d17d8791e6057a82817f1a5f3655e",
+      "bytes": 8654
     },
     "sign.html": {
-      "sha256": "c15b4bf46ea8c23c2d45e9f397c3b0adfbb84dda62f188079a7740b3662ee52d",
-      "bytes": 1860
+      "sha256": "5556d537aa459bd920a76bacaa938250c7a16ecb88eae73a14c573376f128130",
+      "bytes": 2652
+    },
+    "site.css": {
+      "sha256": "566c156daf5a50de69f0608f66f410918f9cef0996b0563e116c3c6a0dc2dd80",
+      "bytes": 28241
     },
     "styles.css": {
-      "sha256": "cd9be32bd4c8f5eeda887b131a7cae65b884c3151c965d360addb20b9530c285",
-      "bytes": 47372
+      "sha256": "1cf65de2eea1ce2fa4d5abd41c667f0e3192e54470c7f755cf5751ad0c7dc083",
+      "bytes": 48747
+    },
+    "suporte.html": {
+      "sha256": "08409bee238b32ad4287dbf2138b02d372cd1cc22319041c2a48f11fc46aaac6",
+      "bytes": 7449
+    },
+    "tecnica.html": {
+      "sha256": "3270b66722a2d1fc19bd6816d40b8c9f4ddb37cd5d7c02fb54e00558097a8411",
+      "bytes": 58936
     }
   },
-  "hash_do_conjunto": "6f8e22343bfb76943d63291a0c15447c0b638d6c3b07d2f217b7134c72a926be",
+  "hash_do_conjunto": "b6d20c353effa5bd0d090dc4deb43aecd207050d9d8525babc6c4f437cef1dd8",
   "assinatura": {
     "algoritmo": "ed25519",
     "chave_publica": "b74e5bd0c83dd3c48c10545d0904a62af332293b6946bd3f84308171ab76cc8a",
-    "valor": "ff04064a622b168a89569faa40dc4f5fd5814d8a64883a86cb0e45951aef57a15298430bc3a6f7024d39fc0b0fb91e7ae8461701d2fb535e85048a3733458d0f"
+    "valor": "c3ddaddc161aa67444deec938e614629e52fb10ee7f699ee08b9c423e610d356a1ea92c640440d0d8ee445a362e23399cc4612ec06f4838519cd4f8c86c86905"
   }
 }

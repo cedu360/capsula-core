@@ -59,7 +59,7 @@ O que ainda **não** está pronto:
   manifesto ainda é Ed25519.
 - **O `rede.json` do repositório está sem validadores.** Para uma rede de várias pessoas,
   rodar a cerimônia de chaves (seção Consenso).
-- **Fatos do operador** (Pix, airdrop, recompensa) são conferidos só pela assinatura dele,
+- **Fatos do operador** (Pix, recompensa) são conferidos só pela assinatura dele,
   não pelo fato. Com um nó só isso é o desenho; com mais nós, precisa de regra própria.
 - **O canal entre nós ainda assina com Ed25519** (`consensus/signing.py`, curva elíptica). O chat já tranca com a chave de trancar da Capsula (`capsula/TRANCA.md`).
 - **Bloco com uma transferência ocupa ~700 KB na chain** (assinaturas em hex, repetidas no evento da taxa).
@@ -373,8 +373,10 @@ ar. Com n validadores, aguenta `(n-1)//3`.
 - **a requisição assinada tem idade**: mais de 1 hora antes do bloco (ou mais de
   5,5 minutos à frente dele) é recusada, para nenhum nó guardar um pedido e
   usá-lo muito depois;
-- fatos que nenhum nó consegue conferir sozinho (Pix recebido, recompensa,
-  airdrop) só entram com a assinatura do **operador**.
+- airdrop tem regra própria: 5 CEDU da pool de airdrop, para endereço de usuário,
+  uma vez por endereço (nem o operador passa disso);
+- fatos que nenhum nó consegue conferir sozinho (Pix recebido, recompensa) só
+  entram com a assinatura do **operador**.
 
 Os eventos de uma mesma requisição entram no bloco **juntos ou não entram** (a
 transferência e a taxa, a compra e a baixa de estoque).

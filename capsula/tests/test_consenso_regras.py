@@ -103,8 +103,8 @@ def recusa(est, eventos, trecho, **kw):
 
 
 def airdrop(est, para, valor=100.0):
-    """Operador tira da pool para um endereço (fato que só ele atesta)."""
-    ev = evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": para, "amount": valor},
+    """Operador tira da pool de venda para um endereço (fato que só ele atesta)."""
+    ev = evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": para, "amount": valor},
                 operador=True)
     return aplica(est, [ev])
 
@@ -446,7 +446,7 @@ def test_reinicio_reconstroi_nonces_e_eventos_da_chain():
     estados = [R.Estado()]
     blocos = [construir_genesis(CFG)]
     est1 = R.aplicar_bloco(estados[0], blocos[0], CFG)
-    ev_air = evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": ALICE.address, "amount": 100.0},
+    ev_air = evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_SALE", "to": ALICE.address, "amount": 100.0},
                     operador=True)
     blocos.append(bloco(est1, [ev_air]))
     est2 = R.aplicar_bloco(est1, blocos[1], CFG)
@@ -461,6 +461,37 @@ def test_reinicio_reconstroi_nonces_e_eventos_da_chain():
     recusa(refeito, transferencia(ALICE, BOB.address, 2, prova=prova, tx=tx, ts=time.time() + 1), "prova já usada")
     recusa(refeito, t, "repetido")
     print("  OK depois de reiniciar, nonces e eventos voltam da chain e a repetição segue recusada")
+
+
+def boas_vindas(para, valor=5.0, motivo="airdrop_welcome", operador=False, registro=True):
+    """Exatamente os eventos que /token/airdrop grava: saída da pool + registro."""
+    t = evento("TOKEN_TRANSFER", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "to": para, "amount": valor,
+                                  "reason": motivo}, operador=operador)
+    g = evento("AIRDROP_GRANTED", {"token": "CEDUCOIN", "to": para, "amount": valor, "lock_days": 14}, address=para)
+    return [t, g] if registro else [t]
+
+
+def test_airdrop_tem_regra_propria_que_todo_no_confere():
+    from capsula.services import token_economics as TE
+    assert (R.AIRDROP_VALOR, R.AIRDROP_POOL) == (TE.AIRDROP_AMOUNT, TE.POOL_ADDRESSES["AIRDROP"])
+    est = genesis()
+    est = aplica(est, boas_vindas(ALICE.address))              # sem operador: a regra basta
+    assert saldo(est, ALICE.address) == 5 and saldo(est, "CAPS_POOL_AIRDROP") == 500_000 - 5
+    recusa(est, boas_vindas(ALICE.address), "airdrop repetido")
+    recusa(est, boas_vindas(ALICE.address, operador=True), "airdrop repetido")   # nem o operador repete
+    recusa(est, boas_vindas(BOB.address, valor=500), "valor diferente")
+    recusa(est, boas_vindas(BOB.address, valor=500, operador=True), "valor diferente")
+    recusa(est, boas_vindas(BOB.address, motivo="premio"), "não é airdrop")
+    recusa(est, boas_vindas("CAPS_POOL_SALE"), "não é de usuário")
+    queima = evento("TOKEN_BURN", {"token": "CEDUCOIN", "from": "CAPS_POOL_AIRDROP", "amount": 5.0,
+                                   "reason": "airdrop_welcome"}, operador=True)
+    recusa(est, [queima], "não é airdrop")
+    recusa(est, boas_vindas(BOB.address)[1:], "sem o airdrop antes")          # registro sozinho
+    recusa(est, boas_vindas(BOB.address)[::-1], "sem o airdrop antes")        # registro antes da saída
+    est = aplica(est, boas_vindas(BOB.address, registro=False))
+    est = aplica(est, boas_vindas(BOB.address)[1:])                          # registro no bloco seguinte
+    recusa(est, boas_vindas(BOB.address)[1:], "registro de airdrop repetido")
+    print("  OK airdrop: 5 CEDU, só para usuário, uma vez por endereço, conferido por todo nó")
 
 
 if __name__ == "__main__":

@@ -163,7 +163,13 @@ positivos.
   `PROVA_ADIANTADA_MAXIMA`). Assim um nó não guarda um pedido assinado para usar muito
   depois.
 
-**Autoridade do operador (limite conhecido).** Pix recebido, airdrop e recompensa são
+**Airdrop.** Tem regra própria, que todo nó confere sem o operador: a saída da pool
+`CAPS_POOL_AIRDROP` só vale como airdrop de boas-vindas, de 5 CEDU, para um endereço de
+usuário, uma vez por endereço; o registro `AIRDROP_GRANTED` só depois dessa saída. Nem
+a assinatura do operador passa por cima disso. O limite por IP e por dia continua só no
+nó que atende (não dá para conferir na chain).
+
+**Autoridade do operador (limite conhecido).** Pix recebido e recompensa são
 fatos que só o operador atesta (`mensagem_autoridade`). Os outros nós conferem que foi
 o operador que assinou, mas não conseguem conferir o fato. Com um nó só, isso é o
 desenho da rede de teste. Antes de haver mais de um nó de pessoas diferentes, esses

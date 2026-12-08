@@ -9,7 +9,7 @@ lista nunca aceita blocos certificados por esta, e vice-versa.
                aguenta f = (n-1)//3 validadores maliciosos ou fora do ar sem
                perder segurança; para aguentar 1, são necessários 4.
   operador     chave que atesta fatos que nenhum nó consegue verificar sozinho:
-               Pix recebido, recompensa de armazenamento, airdrop. Sem ela, esses
+               Pix recebido, recompensa de armazenamento. Sem ela, esses
                eventos não entram em bloco.
 
 CAPSULA_REDE_CONFIG aponta para outro arquivo (testes e redes locais).
